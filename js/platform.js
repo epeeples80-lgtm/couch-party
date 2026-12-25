@@ -174,15 +174,17 @@
     if (changed) commit(); else pushState();
     Object.keys(privT).forEach(function (id) { sendPriv(id, true); });
   }
-  function seated(s, g) { return s.players.filter(function (p) { return !(g && g.noBots && p.bot); }); }
+  // Bot test mode: a room with bots and no people. Every game runs, bots take every role, and the TV advances itself.
+  function autoMode(st) { st = st || (H && H.s); return !!st && st.players.length > 0 && !st.players.some(function (p) { return !p.bot; }); }
+  function seated(s, g) { return autoMode(s) ? s.players : s.players.filter(function (p) { return !(g && g.noBots && p.bot); }); }
   function hostCtx() {
     var g = games[H.s.gameId];
     return {
       pub: H.s.game, secret: H.secret, priv: H.priv, opts: H.s.opts, now: Date.now(),
       players: seated(H.s, g).map(function (p) { return { id: p.id, name: p.name, bot: !!p.bot }; }),
-      humans: H.s.players.filter(function (p) { return !p.bot; }).map(function (p) { return { id: p.id, name: p.name }; }),
+      humans: (autoMode() ? H.s.players : H.s.players.filter(function (p) { return !p.bot; })).map(function (p) { return { id: p.id, name: p.name }; }),
       // Championship points that carry across games for the whole session.
-      award: function (pid, n) { if (String(pid).indexOf('bot-') !== 0 && n > 0) H.s.champ[pid] = (H.s.champ[pid] || 0) + n; },
+      award: function (pid, n) { if (n > 0 && (autoMode() || String(pid).indexOf('bot-') !== 0)) H.s.champ[pid] = (H.s.champ[pid] || 0) + n; },
       awardRank: function (scores) {
         var ids = H.s.players.filter(function (p) { return !p.bot && scores[p.id] != null; }).map(function (p) { return p.id; })
           .sort(function (a, b) { return scores[b] - scores[a]; });
@@ -195,21 +197,60 @@
       toLobby: function () { H.s.phase = 'lobby'; H.s.game = null; H.secret = null; H.priv = {}; commit(); }
     };
   }
+  var botLocal = {}, scratch = null, introAt = 0;
+  // A bot with no scripted move plays the way a person would: the TV draws that bot's phone screen off-screen and presses a button on it.
+  function uiMoves(g, pid) {
+    scratch = scratch || document.createElement('div');
+    var v = pid === 'host' ? view('host', hostLocal) : view(pid, botLocal[pid] = botLocal[pid] || {}, H.s, (H.priv && H.priv[pid]) || null);
+    try { scratch.innerHTML = pid === 'host' ? g.renderHost(v) : g.renderPlayer(v); } catch (e) { return { v: v, els: [] }; }
+    var els = [].slice.call(scratch.querySelectorAll(pid === 'host' ? '[data-act]' : '[data-act],[data-local]')).filter(function (el) {
+      if (el.disabled || (el.dataset.act || '').indexOf('"again"') >= 0) return false;
+      if (el.closest('[data-extra]') || el.dataset.undo || (el.classList.contains('on') && !el.classList.contains('primary'))) return false;   // optional side controls: bots leave them alone
+      return el.tagName === 'FORM' || !el.closest('form');
+    });
+    return { v: v, els: els };
+  }
+  function uiPress(g, pid) {
+    var m = uiMoves(g, pid); if (!m.els.length) return;
+    var prim = m.els.filter(function (el) { return el.classList.contains('primary') || el.tagName === 'FORM'; });
+    var el = prim.length && Math.random() < 0.7 ? pick(prim) : pick(m.els), out = null;
+    if (el.tagName === 'FORM') {
+      var data = {};
+      [].forEach.call(el.querySelectorAll('input'), function (inp) {
+        var n = Number(inp.getAttribute('maxlength')) || 3, digits = '';
+        if (/numeric|decimal/.test(inp.getAttribute('inputmode') || '')) { for (var i = 0; i < Math.min(n, 6); i++) digits += Math.floor(Math.random() * 10); data[inp.name] = digits; }
+        else data[inp.name] = pick(['beep', 'boop', 'toaster', 'sprocket', 'gravy', 'kazoo']);
+      });
+      out = g.onLocal && g.onLocal(m.v, el.dataset.local, el.dataset.arg, data);
+    } else if (el.dataset.act) { try { out = JSON.parse(el.dataset.act); } catch (e) { } if (out && out.sys) out = null; }
+    else if (g.onLocal) out = g.onLocal(m.v, el.dataset.local, el.dataset.arg);
+    if (out) g.onAction(hostCtx(), pid, out);
+  }
   function hostTick() {
-    var g = games[H.s.gameId];
+    var g = games[H.s.gameId], auto = autoMode(), now = Date.now();
+    if (auto && H.s.phase === 'intro') { introAt = introAt || now; if (now - introAt > 3500) { introAt = 0; beginGame(g); } return; }
+    introAt = 0;
     if (H.s.phase !== 'play' || !g) return;
     try {
       if (g.tick) g.tick(hostCtx());
-      if (g.botAct) H.s.players.forEach(function (p) {
-        if (!p.bot || H.s.phase !== 'play') return;
-        var now = Date.now();
-        if (!botDue[p.id]) { if (g.botAct(hostCtx(), p.id)) botDue[p.id] = now + 1500 + Math.random() * 3500; }
+      var busy = false;
+      H.s.players.forEach(function (p) {
+        if (!p.bot || H.s.phase !== 'play' || (g.noBots && !auto)) return;
+        var scripted = g.botAct && g.botAct(hostCtx(), p.id);
+        if (!scripted && !(auto && uiMoves(g, p.id).els.length)) { delete botDue[p.id]; return; }
+        busy = true;
+        if (!botDue[p.id]) botDue[p.id] = now + (auto ? 500 + Math.random() * 900 : 1500 + Math.random() * 3500);
         else if (now >= botDue[p.id]) {
           delete botDue[p.id];
-          var a = g.botAct(hostCtx(), p.id);
-          if (a) g.onAction(hostCtx(), p.id, a);
+          if (scripted) g.onAction(hostCtx(), p.id, g.botAct(hostCtx(), p.id) || scripted); else uiPress(g, p.id);
         }
       });
+      // In bot test mode the TV presses its own buttons, but only once every bot is done.
+      if (auto && H.s.phase === 'play' && uiMoves(g, 'host').els.length) {
+        if (busy && !botDue._tv) botDue._tv = now + 15000;   // safety net so a test run can never hang
+        else if (!busy && (!botDue._tv || botDue._tv - now > 2600)) botDue._tv = now + 2600;
+        else if (now >= botDue._tv) { delete botDue._tv; uiPress(g, 'host'); }
+      } else delete botDue._tv;
     } catch (e) { console.error(e); }
   }
   function hostOnMsg(m) {
@@ -264,7 +305,7 @@
       if (op && op.choices.some(function (c) { return c.v === a.v; })) { s.opts[a.id] = a.v; commit(); }
     } else if (a.sys === 'start' && s.phase === 'lobby') {
       g = games[s.gameId];
-      if (!g || seated(s, g).length < (g.minPlayers || 2) || !s.players.some(function (x) { return !x.bot; })) return;
+      if (!g || seated(s, g).length < (g.minPlayers || 2)) return;
       s.opts = Object.assign(defaultOpts(g), s.opts);
       if (g.howTo) { s.phase = 'intro'; commit(); } else beginGame(g);
     } else if (a.sys === 'go' && s.phase === 'intro') {
@@ -292,7 +333,7 @@
   }
   function beginGame(g) {
     var s = H.s;
-    s.phase = 'play'; s.run++; s.game = {}; H.secret = {}; H.priv = {}; botDue = {};
+    s.phase = 'play'; s.run++; s.game = {}; H.secret = {}; H.priv = {}; botDue = {}; botLocal = {};
     g.setup(hostCtx());
     commit();
   }
@@ -315,13 +356,13 @@
     return '<span class="chip' + (p.on === false ? ' away' : '') + (p.bot ? ' bot' : '') + '" style="--c:' + esc(p.color) + '">' +
       '<b>' + (p.bot ? '\u2699' : esc(p.name.charAt(0).toUpperCase())) + '</b>' + esc(p.name) + (extra || '') + '</span>';
   }
-  function view(me, local) {
-    var s = me === 'host' ? H.s : P.s;
+  function view(me, local, sOver, privOver) {
+    var s = sOver || (me === 'host' ? H.s : P.s);
     return {
       pub: s.game, players: s.players, opts: s.opts, me: me, local: local,
       isHost: me === 'host', isBoss: me === 'host' || me === s.vip, esc: esc, chip: chip, now: Date.now(),
       spell: spell, fact: factHtml, confetti: confetti,
-      priv: me === 'host' ? null : (P.priv && P.priv.run === s.run ? P.priv.d : null),
+      priv: privOver !== undefined ? privOver : me === 'host' ? null : (P.priv && P.priv.run === s.run ? P.priv.d : null),
       // Ranked list of players by a score map. fmt turns a number into text.
       rank: function (scores, fmt) {
         return '<ol class="rank">' + s.players.filter(function (p) { return scores[p.id] != null; })
@@ -339,13 +380,18 @@
       }).join('') + '</div></div>';
     }).join('');
   }
-  function gameCards(s, small) {
+  function gameCards(s) {
     return gameOrder.map(function (id) {
       var gg = games[id];
-      return '<button class="gamecard' + (id === s.gameId ? ' on' : '') + '" style="--g:' + esc(gg.color || '#ffb627') + '"' + sysBtn({ sys: 'pick', game: id }) + '>' +
-        '<strong>' + esc(gg.name) + '</strong><span>' + esc(gg.tagline || '') + '</span>' +
-        (small ? '' : '<small>' + (gg.minPlayers || 2) + '+ players' + (gg.versus ? ' \u00b7 everyone vs The Game' : '') + (gg.noBots ? ' \u00b7 people only' : '') + '</small>') + '</button>';
+      return '<button class="gamecard' + (id === s.gameId ? ' on' : '') + '" style="--g:' + esc(gg.color || '#ffb627') + '"' + sysBtn({ sys: 'pick', game: id }) + '><strong>' + esc(gg.name) + '</strong></button>';
     }).join('');
+  }
+  // Everything a table needs to decide whether to play this one.
+  function gameInfo(g) {
+    if (!g) return '';
+    var bits = [(g.minPlayers || 2) + '+ players', g.time || '', g.kind || (g.versus ? 'Everyone vs The Game' : ''), g.noBots ? 'People only' : 'Bots can fill in'].filter(Boolean);
+    return '<div class="ginfo" style="--g:' + esc(g.color || '#ffb627') + '"><h2>' + esc(g.name) + '</h2><p class="gtag">' + esc(g.tagline || '') + '</p>' +
+      '<p class="gmeta">' + bits.map(esc).join(' \u00b7 ') + '</p>' + (g.howTo ? '<ol class="howto">' + g.howTo.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ol>' : '') + '</div>';
   }
   function startLabel(s, g) {
     var need = g ? (g.minPlayers || 2) : 2;
@@ -362,7 +408,7 @@
       (s.phase === 'play' ? '<span class="joinhint">' + esc(g.name) + ' \u00b7 join at <b>' + esc(shortUrl) + '</b> code <b class="code-sm">' + esc(s.code) + '</b></span>' : '') +
       '<button class="ghost" data-ui="music">Music: ' + (window.PartyAudio && PartyAudio.musicOn() ? 'on' : 'off') + '</button><button class="ghost" data-ui="fs">Full screen</button></div></header>';
     if (s.sfx && s.sfx.n !== lastSfx) { lastSfx = s.sfx.n; beep(s.sfx.k); }
-    if (window.PartyAudio) PartyAudio.music(s.phase === 'lobby' ? 'lobby' : s.gameId);
+    if (window.PartyAudio) PartyAudio.music(s.players.length || s.phase !== 'lobby' ? s.gameId : 'lobby');
     if (s.phase === 'intro') {
       return '<div class="tv">' + head + '<main class="stage intro" style="--g:' + esc(g.color || '#ffb627') + '"><p class="eyebrow">How to play</p><h1 class="introname">' + esc(g.name) + '</h1>' +
         '<ol class="howto">' + g.howTo.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ol>' +
@@ -385,15 +431,16 @@
         }).join('') : '<p class="muted">Nobody yet. First one in gets to boss everyone around from their phone.</p>') +
         '</div><div class="botrow"><button class="ghost"' + sysBtn({ sys: 'addbot' }) + '>Add a bot player</button>' +
         (bots ? '<button class="ghost"' + sysBtn({ sys: 'rmbot' }) + '>Remove a bot</button>' : '') + '</div></div>' +
-        '<div><p class="eyebrow">Game</p><div class="gamegrid">' + gameCards(s) + '</div>' + (g ? optionsHtml(s, g) : '') + '</div>' +
+        '<div><p class="eyebrow">Games \u00b7 tap one to see how it plays</p><div class="gamegrid">' + gameCards(s) + '</div></div>' + (g ? optionsHtml(s, g) : '') +
+        (autoMode() ? '<p class="botnote">Bot test mode: no people in the room, so the bots will play this game by themselves.</p>' : '') +
         '<div class="startrow"><button class="primary xl"' + sysBtn({ sys: 'start' }) + (st.ok ? '' : ' disabled') + '>' + esc(st.text) + '</button>' +
-        '<button class="ghost"' + sysBtn({ sys: 'newroom' }) + '>New room code</button></div>' +
+        '<button class="ghost"' + sysBtn({ sys: 'newroom' }) + '>New room code</button></div>' + gameInfo(g) +
         '</section></main></div>';
     }
     var body = '';
     try { body = g.renderHost(view('host', hostLocal)); } catch (e) { console.error(e); body = '<p class="muted">This game hit an error. Go back to the lobby and start again.</p>'; }
     return '<div class="tv">' + head + '<main class="stage game-' + esc(g.id) + '" style="--g:' + esc(g.color || '#ffb627') + '">' + body + '</main>' +
-      '<footer class="tv-foot"><div class="chips">' + s.players.map(function (p) { return chip(p); }).join('') + '</div>' +
+      (autoMode() ? '<p class="botnote">Bot test mode. The bots are playing by themselves.</p>' : '') + '<footer class="tv-foot"><div class="chips">' + s.players.map(function (p) { return chip(p); }).join('') + '</div>' +
       '<button class="ghost" data-ui="end">' + (hostUi.confirmEnd ? 'Click again to end this game' : 'Back to lobby') + '</button></footer></div>';
   }
 
@@ -480,13 +527,13 @@
       var inner = '<h1>You\u2019re in, ' + esc(me.name) + '.</h1>';
       if (boss) {
         inner += '<p class="muted">You got here first, so you\u2019re in charge. Pick a game and start when everyone\u2019s in.</p>' +
-          '<div class="stack">' + gameCards(s, true) + '</div>' + (g ? optionsHtml(s, g) : '') +
+          '<div class="gamegrid ph">' + gameCards(s) + '</div>' + gameInfo(g) + (g ? optionsHtml(s, g) : '') +
           '<div class="row"><button class="ghost grow"' + sysBtn({ sys: 'addbot' }) + '>Add a bot</button>' +
           (bots ? '<button class="ghost grow"' + sysBtn({ sys: 'rmbot' }) + '>Remove a bot</button>' : '') + '</div>' +
           '<button class="primary"' + sysBtn({ sys: 'start' }) + (st.ok ? '' : ' disabled') + '>' + esc(st.text) + '</button>';
       } else {
         var lead = s.players.find(function (p) { return p.id === s.vip; });
-        inner += '<p class="muted">Up next: ' + esc(g ? g.name : 'a game') + '. ' + esc(lead ? lead.name : 'The leader') + ' starts it.</p>';
+        inner += '<p class="muted">' + esc(lead ? lead.name : 'The leader') + ' is picking. Up next:</p>' + gameInfo(g);
       }
       inner += '<div class="chips">' + s.players.map(function (p) { return chip(p); }).join('') + '</div>' +
         (s.champ && s.champ[P.id] ? '<p class="muted">Your championship points: <b>' + s.champ[P.id] + '</b></p>' : '') + factHtml() +
@@ -543,7 +590,7 @@
     }
     window.scrollTo(0, sc);
     var ts = mode === 'host' ? H.s : mode === 'play' ? P.s : null;
-    document.body.className = 'mode-' + mode + (ts && ts.phase !== 'lobby' && ts.gameId ? ' g-' + ts.gameId : '');
+    document.body.className = 'mode-' + mode + (ts && ts.gameId && (ts.phase !== 'lobby' || ts.players.length) ? ' g-' + ts.gameId : '');
     mount();
   }
   function send(a) { if (mode === 'host') hostSend(a); else playSend(a); }
