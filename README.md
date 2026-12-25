@@ -12,7 +12,7 @@ The TV page is the game. Keep it open. If it gets refreshed, the room and the ga
 
 ## Games
 
-Three of the four are everyone against The Game: win letters to spell COUCH PARTY before The Game does.
+Eleven games are in the lobby. Five more (Dial It In, The Boardroom, The Colony, Sabotage Night, The Town) are shelved: still in the code, hidden from the lobby. The list is `shelved` in `js/config.js`, and adding `?all=1` to the address shows all sixteen. Pecking Order, Great Minds and Dial It In are cooperative letter races: spell COUCH PARTY before The Game does.
 
 - **Pecking Order**: one player secretly places five cards from love to loathe, everyone else guesses the order. Each card carries a letter. Right spot: the Team wins it. Miss: The Game takes it.
 - **Great Minds**: everyone writes a one-word clue for a secret word, matching clues cancel out, one player guesses.
