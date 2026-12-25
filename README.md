@@ -24,7 +24,20 @@ Three of the four are everyone against The Game: win letters to spell COUCH PART
 - **The Heist**: secretly claim your share of the vault. Ask for too much between you and nobody gets paid.
 - **Survival Committee**: a ridiculous emergency, a private rumor each, and a vote on what to bring.
 
+- **Mission Control**: your order is on your phone, the switch is on someone else's. Shout. People only.
+- **Courtroom**: a silly trial with a judge, lawyers, witnesses and an OBJECTION button. People only.
+- **The Kingdom, The Boardroom, The Colony**: run the place together while hidden traitors botch the work. Same rules, three worlds. People only.
+- **Sabotage Night**: crack codes as a team while a saboteur feeds you bad digits. People only.
+- **The Town**: split up, find clues, and work out which of you keeps destroying the evidence. People only.
+- **Double Agent**: two spy teams, private tips, and a mole or two. People only.
+
+Tap any game in the lobby to see what it is and how it plays. The room takes on that game's look and music.
+
 Competitive games pay championship points (3, 2, 1) that carry across the whole session and show in the lobby.
+
+## Bot test mode
+
+Add bots and no people, then start any game. The bots play it start to finish by themselves and the TV presses its own buttons. Use it to watch how a game flows before you teach it, or to check a game you just changed. Bots press buttons at random, so do not judge difficulty by how they do.
 
 Short a player? Add a bot from the lobby. Bots are simple scripted players that fill a seat. They never take the lead role.
 
