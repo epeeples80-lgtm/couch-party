@@ -15,6 +15,8 @@
   var app, mode, transport, conn = 'wait', lastHtml = null, started = false, hold = false;
   var params = new URLSearchParams(location.search);
   var FORCE_LOCAL = params.has('local');
+  // ?test=1 runs a separate throwaway room and identity, so a check never disturbs a real game on the same browser.
+  var TEST = params.has('test'), HOSTKEY = TEST ? 'cp-host-test' : 'cp-host', PLAYERKEY = TEST ? 'cp-player-test' : 'cp-player';
   var COLORS = ['#ffb627', '#ff6b5e', '#4fd6a8', '#6cb8ff', '#f58cd0', '#b7e04a',
     '#ff9a4d', '#a694ff', '#3fd0e0', '#ffd97a', '#e97b9c', '#8fe3b0'];
   var BOT_NAMES = ['Robo Ray', 'Botsy', 'Sprocket', 'Gizmo', 'Widget', 'Beep'];
@@ -43,7 +45,7 @@
   }
   function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
   function joinUrl(code) {
-    return location.origin + location.pathname + '?room=' + code + (FORCE_LOCAL ? '&local=1' : '') + (params.has('all') ? '&all=1' : '');
+    return location.origin + location.pathname + '?room=' + code + (FORCE_LOCAL ? '&local=1' : '') + (params.has('all') ? '&all=1' : '') + (TEST ? '&test=1' : '');
   }
   function isLocal() { return FORCE_LOCAL || !window.supabase || !CFG.supabaseUrl || !CFG.supabaseKey; }
 
@@ -79,10 +81,15 @@
       return '<div class="sp">' + row('team', 'Team') + row('game', 'The Game') + '</div>';
     }
   };
+  // The fact's HTML never changes, so it never forces a redraw. The text is swapped in place.
+  function factNow() { var f = window.PARTY_FACTS || []; return f.length ? f[(Math.floor(Date.now() / 14000) + factSeed) % f.length] : ''; }
   function factHtml() {
-    var f = window.PARTY_FACTS || [];
-    if (!f.length) return '';
-    return '<aside class="fact"><b>While you wait</b><span>' + esc(f[(Math.floor(Date.now() / 14000) + factSeed) % f.length]) + '</span></aside>';
+    if (!(window.PARTY_FACTS || []).length) return '';
+    return '<aside class="fact"><b>While you wait</b><span data-fact></span></aside>';
+  }
+  function tickFacts() {
+    var t = factNow(), els = document.querySelectorAll('[data-fact]');
+    for (var i = 0; i < els.length; i++) if (els[i].textContent !== t) els[i].textContent = t;
   }
   function confetti() {
     var out = '<div class="confetti" aria-hidden="true">';
@@ -92,6 +99,22 @@
 
   /* ---------- transport: Supabase Realtime broadcast, or same-browser demo ---------- */
   var sb = null;
+  function freshClient() {
+    if (isLocal()) return;
+    if (sb) { try { sb.removeAllChannels(); sb.realtime.disconnect(); } catch (e) { } }
+    sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      realtime: { params: { eventsPerSecond: 20 } }
+    });
+  }
+  // Timers that keep running when the TV's browser tab is in the background.
+  function ticker(fn, ms) {
+    try {
+      var w = new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},' + ms + ')'], { type: 'text/javascript' })));
+      w.onmessage = fn; return;
+    } catch (e) { }
+    setInterval(fn, ms);
+  }
   function makeTransport(code, onMsg, onStatus) {
     if (isLocal()) {
       var bc = new BroadcastChannel('couch-party-' + code);
@@ -99,10 +122,7 @@
       setTimeout(function () { onStatus('on'); }, 0);
       return { send: function (m) { bc.postMessage(m); }, close: function () { bc.close(); } };
     }
-    sb = sb || window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-      realtime: { params: { eventsPerSecond: 20 } }
-    });
+    if (!sb) freshClient();
     var ch = sb.channel('couch-party-' + code, { config: { broadcast: { self: false } } });
     ch.on('broadcast', { event: 'm' }, function (e) { onMsg(e.payload); });
     ch.subscribe(function (st) {
@@ -117,6 +137,7 @@
   /* =====================================================================
    * HOST (the TV)
    * ===================================================================== */
+  var hostGen = 0, hostId = rid(), hostBorn = Date.now(), deposed = false, offSince = 0, lastBotAdd = 0;
   var H = null, seen = {}, hostLocal = {}, hostUi = {}, botDue = {}, privT = {}, lastSfx = 0, audio = null;
 
   function freshRoom() {
@@ -131,7 +152,7 @@
     return o;
   }
   function hostInit() {
-    var saved = load('cp-host');
+    var saved = load(HOSTKEY);
     H = (saved && saved.s && Date.now() - saved.at < 8 * 3600e3) ? saved : freshRoom();
     if (!games[H.s.gameId]) { H.s.gameId = gameOrder[0] || null; H.s.phase = 'lobby'; H.s.game = null; }
     if (H.s.phase === 'lobby') H.s.opts = Object.assign(defaultOpts(games[H.s.gameId]), H.s.opts);
@@ -139,16 +160,24 @@
     lastSfx = H.s.sfx ? H.s.sfx.n : 0;
     H.s.players.forEach(function (p) { seen[p.id] = Date.now(); });
     hostConnect();
-    Object.keys(H.keys).forEach(ensurePriv);
-    setInterval(heartbeat, 3000);
-    setInterval(hostTick, 400);
+    ticker(heartbeat, 3000);
+    ticker(hostTick, 400);
   }
   function hostConnect() {
-    if (transport) transport.close();
-    conn = 'wait';
-    transport = makeTransport(H.s.code, hostOnMsg, function (st) { conn = st; if (st === 'on') pushState(); render(); });
+    conn = 'wait'; offSince = Date.now();
+    var gen = hostGen = hostGen + 1;
+    Object.keys(privT).forEach(function (id) { try { privT[id].t.close(); } catch (e) { } }); privT = {};
+    if (transport) { try { transport.close(); } catch (e) { } }
+    freshClient();
+    transport = makeTransport(H.s.code, function (m) { if (gen === hostGen) hostOnMsg(m); }, function (st) {
+      if (gen !== hostGen) return;
+      conn = st; offSince = st === 'on' ? 0 : (offSince || Date.now());
+      if (st === 'on') { transport.send({ t: 'host', h: [hostId, hostBorn] }); pushState(); }
+      render();
+    });
+    Object.keys(H.keys || {}).forEach(ensurePriv);
   }
-  function pushState() { if (transport) transport.send({ t: 'state', s: H.s }); }
+  function pushState() { if (transport && !deposed) transport.send({ t: 'state', s: H.s, h: [hostId, hostBorn] }); }
   /* Private info: each phone listens on its own channel, named with a secret
    * only that phone and the TV know. Roles and hidden cards go there, never
    * into the shared state. */
@@ -164,8 +193,10 @@
     var d = { run: H.s.run, d: (H.priv && H.priv[pid]) || null }, js = JSON.stringify(d);
     if (force || js !== o.last) { o.t.send({ t: 'priv', p: d }); o.last = js; }
   }
-  function commit() { H.at = Date.now(); save('cp-host', H); pushState(); Object.keys(privT).forEach(function (id) { sendPriv(id); }); render(); }
+  function commit() { if (deposed) return; H.at = Date.now(); save(HOSTKEY, H); pushState(); Object.keys(privT).forEach(function (id) { sendPriv(id); }); render(); }
   function heartbeat() {
+    if (deposed) return;
+    if (offSince && Date.now() - offSince > 20000) { hostConnect(); return; }   // the TV's own connection died: rebuild it
     var changed = false, now = Date.now();
     H.s.players.forEach(function (p) {
       var on = p.bot || now - (seen[p.id] || 0) < 16000;
@@ -227,6 +258,7 @@
     if (out) g.onAction(hostCtx(), pid, out);
   }
   function hostTick() {
+    if (deposed) return;
     var g = games[H.s.gameId], auto = autoMode(), now = Date.now();
     if (auto && H.s.phase === 'intro') { introAt = introAt || now; if (now - introAt > 3500) { introAt = 0; beginGame(g); } return; }
     introAt = 0;
@@ -254,7 +286,15 @@
     } catch (e) { console.error(e); }
   }
   function hostOnMsg(m) {
-    if (!m || typeof m !== 'object') return;
+    if (!m || typeof m !== 'object' || deposed) return;
+    // Another screen is running this same room. Two TVs fighting over one room is what makes phones flicker
+    // and players appear twice, so the older one steps aside and the newest one carries on.
+    if ((m.t === 'state' || m.t === 'host') && m.h && m.h[0] !== hostId) {
+      if (m.h[1] > hostBorn || (m.h[1] === hostBorn && m.h[0] > hostId)) { deposed = true; lastHtml = null; if (window.PartyAudio) PartyAudio.music(null); render(); }
+      else transport.send({ t: 'host', h: [hostId, hostBorn] });
+      return;
+    }
+    if (m.t === 'state' || m.t === 'host') return;
     var s = H.s, p;
     if (m.t === 'hello') {
       var name = cleanName(m.name);
@@ -314,7 +354,8 @@
       s.phase = 'lobby'; s.game = null; H.secret = null; H.priv = {}; commit();
     } else if (a.sys === 'resetchamp' && s.phase === 'lobby') {
       s.champ = {}; commit();
-    } else if (a.sys === 'addbot' && s.phase === 'lobby' && s.players.length < MAX_PLAYERS) {
+    } else if (a.sys === 'addbot' && s.phase === 'lobby' && s.players.length < MAX_PLAYERS && Date.now() - lastBotAdd > 250) {
+      lastBotAdd = Date.now();
       var taken = s.players.map(function (x) { return x.name; });
       var nm = BOT_NAMES.find(function (n) { return taken.indexOf(n) < 0; });
       if (!nm) return;
@@ -327,8 +368,7 @@
       transport.send({ t: 'nope', pid: a.pid, why: 'You were removed from this room.' });
       removePlayer(a.pid);
     } else if (a.sys === 'newroom' && pid === 'host') {
-      Object.keys(privT).forEach(function (id) { privT[id].t.close(); }); privT = {};
-      H = freshRoom(); seen = {}; hostLocal = {}; save('cp-host', H); hostConnect(); render();
+      H = freshRoom(); seen = {}; hostLocal = {}; save(HOSTKEY, H); hostConnect(); render();
     }
   }
   function beginGame(g) {
@@ -401,6 +441,9 @@
     return { ok: true, text: 'Start ' + g.name };
   }
   function hostHtml() {
+    if (deposed) return '<div class="tv"><main class="stage intro"><p class="eyebrow">Room ' + esc(H.s.code) + '</p><h1 class="introname">This room is open on another screen.</h1>' +
+      '<p class="gm-rule">Only one screen can run a room, so this one has stepped aside. Close this tab, or bring the game back here.</p>' +
+      '<div class="po-actions"><button class="primary xl" data-ui="takeover">Run the room on this screen</button></div></main></div>';
     var s = H.s, g = games[s.gameId], url = joinUrl(s.code);
     var shortUrl = (location.host + location.pathname).replace(/\/index\.html$/, '/').replace(/\/$/, '');
     var head = '<header class="tv-head"><div class="brand">' + esc(APP) + '</div>' +
@@ -449,10 +492,10 @@
    * ===================================================================== */
   var P = null;
   function playInit(code) {
-    var me = load('cp-player') || {};
+    var me = load(PLAYERKEY) || {};
     if (!me.id) me.id = rid();
     if (!me.key) me.key = rid() + rid();
-    save('cp-player', me);
+    save(PLAYERKEY, me);
     P = { key: me.key, priv: null, pt: null, id: me.id, name: cleanName(me.name), code: code, s: null, local: {}, run: null, joined: false, lastState: 0, since: Date.now(), nope: null, lastHello: 0 };
     if (P.name) playConnect();
     setInterval(function () {
@@ -463,12 +506,12 @@
     setInterval(function () {
       if (!P.joined || document.hidden) return;
       var quiet = Date.now() - Math.max(P.lastState, P.since);
-      if (quiet > 9000) playConnect();
+      if (quiet > 13000) playConnect();
     }, 3000);
     document.addEventListener('visibilitychange', function () {
       if (document.hidden || !P.joined) return;
       hello(true);
-      setTimeout(function () { if (Date.now() - P.lastState > 4000) playConnect(); }, 2500);
+      setTimeout(function () { if (!document.hidden && Date.now() - P.lastState > 8000) playConnect(); }, 8000);
     });
     window.addEventListener('online', function () { if (P.joined) playConnect(); });
   }
@@ -480,15 +523,19 @@
   }
   function playConnect() {
     P.joined = true; P.since = Date.now();
-    if (transport) transport.close();
-    transport = makeTransport(P.code, playOnMsg, function (st) { conn = st; if (st === 'on') hello(true); render(); });
-    if (P.pt) P.pt.close();
-    P.pt = makeTransport(P.code + '-' + P.key, function (m) { if (m && m.t === 'priv') { P.priv = m.p; render(); } }, function () { });
+    var gen = P.gen = (P.gen || 0) + 1;
+    if (transport) { try { transport.close(); } catch (e) { } }
+    if (P.pt) { try { P.pt.close(); } catch (e) { } P.pt = null; }
+    transport = null; conn = 'wait';
+    freshClient();
+    transport = makeTransport(P.code, function (m) { if (gen === P.gen) playOnMsg(m); }, function (st) { if (gen !== P.gen) return; conn = st; if (st === 'on') hello(true); render(); });
+    P.pt = makeTransport(P.code + '-' + P.key, function (m) { if (gen === P.gen && m && m.t === 'priv') { P.priv = m.p; render(); } }, function () { });
   }
   function playOnMsg(m) {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'nope' && m.pid === P.id) { P.nope = m.why; render(); return; }
     if (m.t !== 'state' || !m.s || m.s.code !== P.code) return;
+    if (m.h) { if (P.hb && m.h[1] < P.hb[1]) return; P.hb = m.h; }
     P.s = m.s; P.lastState = Date.now();
     if (m.s.players.some(function (p) { return p.id === P.id; })) P.again = false;
     if (P.run !== m.s.run) {
@@ -499,15 +546,20 @@
     if (!m.s.players.some(function (p) { return p.id === P.id; })) hello(false);
     render();
   }
-  function playSend(a) { if (transport) transport.send({ t: 'act', pid: P.id, a: a }); }
+  // While the TV can't be heard, taps are dropped instead of queued. Queued taps used to arrive in a burst later,
+  // which is how one "Add a bot" turned into several.
+  function playSend(a) {
+    if (!transport || Date.now() - P.lastState > 9000) { if (window.PartyAudio) PartyAudio.ui('no'); return; }
+    transport.send({ t: 'act', pid: P.id, a: a });
+  }
 
   function playHtml() {
     var top = '<header class="ph-head"><span class="brand">' + esc(APP) + '</span><span class="roomtag">Room ' + esc(P.code) + '</span></header>';
-    if (!P.joined) {
-      return '<div class="phone">' + top + '<main class="ph-main"><h1>What should we call you?</h1>' +
+    if (!P.joined || P.renaming) {
+      return '<div class="phone">' + top + '<main class="ph-main"><h1>' + (P.renaming ? 'Change your name' : 'What should we call you?') + '</h1>' +
         '<form data-ui="name" class="stack"><label for="nm" class="sr">Your name</label>' +
-        '<input id="nm" name="name" maxlength="14" autocomplete="off" autocapitalize="words" placeholder="Your name" required>' +
-        '<button class="primary">Join room ' + esc(P.code) + '</button></form></main></div>';
+        '<input id="nm" name="name" maxlength="14" autocomplete="off" autocapitalize="words" placeholder="Your name" value="' + esc(P.renaming ? P.name : '') + '" required>' +
+        '<button class="primary">' + (P.renaming ? 'Save name' : 'Join room ' + esc(P.code)) + '</button></form>' + (P.renaming ? '<button class="ghost" data-ui="norename">Cancel</button>' : '') + '</main></div>';
     }
     if (P.nope) return '<div class="phone">' + top + '<main class="ph-main"><h1>' + esc(P.nope) + '</h1><p class="muted">If that was a mistake, ask to be let back in.</p><button class="primary" data-ui="rejoin">Rejoin room ' + esc(P.code) + '</button><a class="btn ghost" href="' + esc(location.pathname) + '">Try another room</a></main></div>';
     var s = P.s, me = s && s.players.find(function (p) { return p.id === P.id; });
@@ -517,10 +569,10 @@
         (late ? '<p class="muted">Check the TV\u2019s four-letter room code. Keep the host screen open.</p><a class="btn ghost" href="' + esc(location.pathname) + '">Enter a different code</a>' : '<p class="muted">Connecting to the host screen...</p>') +
         '</main></div>';
     }
-    var stale = Date.now() - P.lastState > 12000;
-    var bar = '<header class="ph-head"><span class="mechip" style="--c:' + esc(me.color) + '"><b>' + esc(me.name.charAt(0).toUpperCase()) + '</b>' + esc(me.name) + '</span>' +
+    var stale = Date.now() - P.lastState > 9000;
+    var bar = '<header class="ph-head"><button class="mechip" data-ui="rename" title="Change your name" style="--c:' + esc(me.color) + '"><b>' + esc(me.name.charAt(0).toUpperCase()) + '</b>' + esc(me.name) + '<i>edit</i></button>' +
       '<span class="roomtag">Room ' + esc(s.code) + '</span></header>' +
-      (stale ? '<p class="banner">Reconnecting to the TV…</p>' : '');
+      (stale ? '<p class="banner">Reconnecting to the TV…' + (Date.now() - P.lastState > 30000 ? ' <button data-ui="reload">Reload</button>' : '') + '</p>' : '');
     var boss = s.vip === P.id, g = games[s.gameId];
     if (s.phase === 'lobby') {
       var st = startLabel(s, g), bots = s.players.filter(function (p) { return p.bot; }).length;
@@ -568,8 +620,10 @@
    * ===================================================================== */
   function currentGame() { var s = mode === 'host' ? H.s : (P && P.s); return s && s.phase === 'play' ? games[s.gameId] : null; }
   function currentView() { return mode === 'host' ? view('host', hostLocal) : view(P.id, P.local); }
+  var lastPtr = 0;
+  function releaseHold() { hold = false; if (drag && drag.ghost) { drag.ghost.remove(); drag.el.classList.remove('dragging'); } drag = null; }
   var api = {
-    hold: function (b) { hold = !!b; if (!hold) { keepLocal(); render(); } },
+    hold: function (b) { hold = !!b; lastPtr = Date.now(); if (!hold) { keepLocal(); render(); } },
     send: function (a) { send(a); }
   };
   function mount() {
@@ -577,7 +631,8 @@
     if (g && g.mount) { try { g.mount(app, currentView(), api); } catch (e) { console.error(e); } }
   }
   function render() {
-    if (!started || hold) return;
+    if (!started) return;
+    if (hold) { if (Date.now() - lastPtr < 3500) return; releaseHold(); }
     var html = mode === 'host' ? hostHtml() : mode === 'play' ? playHtml() : homeHtml();
     if (html === lastHtml) return;
     var a = document.activeElement, keep = null;
@@ -590,6 +645,7 @@
     }
     window.scrollTo(0, sc);
     var ts = mode === 'host' ? H.s : mode === 'play' ? P.s : null;
+    tickFacts();
     document.body.className = 'mode-' + mode + (ts && ts.gameId && (ts.phase !== 'lobby' || ts.players.length) ? ' g-' + ts.gameId : '');
     mount();
   }
@@ -617,7 +673,10 @@
     } else if (t.dataset.ui === 'end') {
       if (hostUi.confirmEnd) { hostUi.confirmEnd = false; hostSend({ sys: 'lobby' }); }
       else { hostUi.confirmEnd = true; setTimeout(function () { hostUi.confirmEnd = false; render(); }, 3500); render(); }
-    } else if (t.dataset.ui === 'rejoin') {
+    } else if (t.dataset.ui === 'rename') { P.renaming = true; render(); }
+    else if (t.dataset.ui === 'norename') { P.renaming = false; render(); }
+    else if (t.dataset.ui === 'reload' || t.dataset.ui === 'takeover') { location.reload(); }
+    else if (t.dataset.ui === 'rejoin') {
       P.nope = null; P.again = true; hello(true); render();
     } else if (t.dataset.ui === 'leave') {
       transport.send({ t: 'leave', pid: P.id });
@@ -631,7 +690,9 @@
     var data = {}; new FormData(f).forEach(function (v, k) { data[k] = String(v); });
     if (f.dataset.ui === 'name') {
       var n = cleanName(data.name); if (!n) return;
-      P.name = n; save('cp-player', { id: P.id, name: n, key: P.key }); playConnect(); render();
+      P.name = n; save(PLAYERKEY, { id: P.id, name: n, key: P.key });
+      if (P.renaming) { P.renaming = false; hello(true); } else playConnect();
+      render();
     } else if (f.dataset.ui === 'code') {
       var c = data.code.toUpperCase().replace(/[^A-Z]/g, ''); if (c.length !== 4) return;
       location.href = location.pathname + '?room=' + c + (FORCE_LOCAL ? '&local=1' : '');
@@ -649,10 +710,13 @@
    * The game gets onLocal(view, 'drop', dragId, {to: dropId}). */
   var drag = null;
   function onDown(e) {
+    lastPtr = Date.now();
+    if (drag && drag.ghost) releaseHold();
     var t = e.target.closest('[data-drag]'); if (!t) return;
     drag = { el: t, id: t.dataset.drag, x: e.clientX, y: e.clientY, ghost: null };
   }
   function onMove(e) {
+    lastPtr = Date.now();
     if (!drag) return;
     if (!drag.ghost) {
       if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 10) return;
@@ -665,6 +729,7 @@
       drag.el.classList.add('dragging');
       hold = true;
     }
+    e.preventDefault();
     drag.ghost.style.transform = 'translate(' + (e.clientX - drag.ox) + 'px,' + (e.clientY - drag.oy) + 'px) rotate(-2deg)';
     var under = document.elementFromPoint(e.clientX, e.clientY), d = under && under.closest('[data-drop]');
     if (drag.over && drag.over !== d) drag.over.classList.remove('over');
@@ -706,7 +771,9 @@
       document.addEventListener('submit', onSubmit);
       document.addEventListener('input', onInput);
       document.addEventListener('pointerdown', onDown);
-      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointermove', onMove, { passive: false });
+      document.addEventListener('visibilitychange', function () { if (document.hidden && hold) releaseHold(); });
+      setInterval(tickFacts, 1000);
       document.addEventListener('pointerup', onUp);
       document.addEventListener('pointercancel', onUp);
       window.addEventListener('hashchange', route);

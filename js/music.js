@@ -105,7 +105,7 @@
     // Call from a click or tap. Browsers only allow sound after one.
     unlock: function () { if (ctx()) start(); },
     // Choose the background track (TV only). Starts once sound is unlocked.
-    music: function (id) { want = TRACKS[id] ? id : 'lobby'; if (ac && ac.state === 'running') start(); },
+    music: function (id) { if (id === null) { want = null; cur = null; return; } want = TRACKS[id] ? id : 'lobby'; if (ac && ac.state === 'running') start(); },
     musicOn: function () { return musicOn; },
     toggleMusic: function () {
       musicOn = !musicOn; try { localStorage.setItem('cp-music', musicOn ? '1' : '0'); } catch (e) { }
