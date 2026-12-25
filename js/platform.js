@@ -12,12 +12,14 @@
   var APP = CFG.appName || 'Couch Party';
   var games = {};
   var gameOrder = [];
-  var app, mode, transport, conn = 'wait', lastHtml = null, started = false;
+  var app, mode, transport, conn = 'wait', lastHtml = null, started = false, hold = false;
   var params = new URLSearchParams(location.search);
   var FORCE_LOCAL = params.has('local');
   var COLORS = ['#ffb627', '#ff6b5e', '#4fd6a8', '#6cb8ff', '#f58cd0', '#b7e04a',
     '#ff9a4d', '#a694ff', '#3fd0e0', '#ffd97a', '#e97b9c', '#8fe3b0'];
+  var BOT_NAMES = ['Robo Ray', 'Botsy', 'Sprocket', 'Gizmo', 'Widget', 'Beep'];
   var MAX_PLAYERS = 12;
+  var factSeed = Math.floor(Math.random() * 1000);
 
   /* ---------- helpers ---------- */
   function esc(s) {
@@ -27,7 +29,6 @@
   }
   function load(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
-  function drop(k) { try { localStorage.removeItem(k); } catch (e) { } }
   function rid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
   function newCode() {
     var a = 'ABCDEFGHJKLMNPQRSTVWXYZ', c = '';
@@ -40,10 +41,54 @@
     for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
     return a;
   }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
   function joinUrl(code) {
     return location.origin + location.pathname + '?room=' + code + (FORCE_LOCAL ? '&local=1' : '');
   }
   function isLocal() { return FORCE_LOCAL || !window.supabase || !CFG.supabaseUrl || !CFG.supabaseKey; }
+
+  /* ---------- the letter race: everyone vs The Game, first to spell COUCH PARTY ---------- */
+  var PHRASE = 'COUCHPARTY';
+  var spell = {
+    PHRASE: PHRASE,
+    fresh: function () { return { team: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], game: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }; },
+    bag: function () { return shuffle(PHRASE.split('')); },
+    // Give a specific letter. Returns true if that side still needed it.
+    give: function (b, side, letter) {
+      for (var i = 0; i < 10; i++) if (PHRASE[i] === letter && !b[side][i]) { b[side][i] = 1; return true; }
+      return false;
+    },
+    // Give any letter that side still needs. Returns the letter, or null.
+    giveAny: function (b, side) {
+      var open = []; b[side].forEach(function (v, i) { if (!v) open.push(i); });
+      if (!open.length) return null;
+      var i = pick(open); b[side][i] = 1; return PHRASE[i];
+    },
+    take: function (b, side, letter) {
+      for (var i = 9; i >= 0; i--) if (PHRASE[i] === letter && b[side][i]) { b[side][i] = 0; return; }
+    },
+    done: function (b, side) { return b[side].every(Boolean); },
+    needs: function (b, side) { return PHRASE.split('').filter(function (c, i) { return !b[side][i]; }); },
+    html: function (b) {
+      function row(side, label) {
+        var need = spell.needs(b, side);
+        return '<div class="sp-row ' + side + '"><span class="sp-name">' + label + '</span><div class="sp-tiles">' +
+          PHRASE.split('').map(function (c, i) { return (i === 5 ? '<i class="sp-gap"></i>' : '') + '<b class="' + (b[side][i] ? 'on' : '') + '">' + c + '</b>'; }).join('') +
+          '</div><span class="sp-need">' + (need.length ? 'Needs ' + need.join(' ') : 'Done') + '</span></div>';
+      }
+      return '<div class="sp">' + row('team', 'Team') + row('game', 'The Game') + '</div>';
+    }
+  };
+  function factHtml() {
+    var f = window.PARTY_FACTS || [];
+    if (!f.length) return '';
+    return '<aside class="fact"><b>While you wait</b><span>' + esc(f[(Math.floor(Date.now() / 14000) + factSeed) % f.length]) + '</span></aside>';
+  }
+  function confetti() {
+    var out = '<div class="confetti" aria-hidden="true">';
+    for (var i = 0; i < 36; i++) out += '<i style="--x:' + ((i * 37) % 100) + ';--d:' + ((i * 13) % 30) / 10 + 's;--c:' + COLORS[i % COLORS.length] + ';--r:' + ((i * 53) % 360) + 'deg"></i>';
+    return out + '</div>';
+  }
 
   /* ---------- transport: Supabase Realtime broadcast, or same-browser demo ---------- */
   var sb = null;
@@ -72,7 +117,7 @@
   /* =====================================================================
    * HOST (the TV)
    * ===================================================================== */
-  var H = null, seen = {}, hostLocal = {}, hostUi = {};
+  var H = null, seen = {}, hostLocal = {}, hostUi = {}, botDue = {};
 
   function freshRoom() {
     return {
@@ -89,7 +134,7 @@
     var saved = load('cp-host');
     H = (saved && saved.s && Date.now() - saved.at < 8 * 3600e3) ? saved : freshRoom();
     if (!games[H.s.gameId]) { H.s.gameId = gameOrder[0] || null; H.s.phase = 'lobby'; H.s.game = null; }
-    if (H.s.phase === 'lobby') H.s.opts = Object.assign(defaultOpts(games[H.s.gameId]), H.s.opts);
+    if (H.s.phase === 'lobby') H.s.opts = defaultOpts(games[H.s.gameId]);
     H.s.players.forEach(function (p) { seen[p.id] = Date.now(); });
     hostConnect();
     setInterval(heartbeat, 3000);
@@ -105,7 +150,7 @@
   function heartbeat() {
     var changed = false, now = Date.now();
     H.s.players.forEach(function (p) {
-      var on = now - (seen[p.id] || 0) < 16000;
+      var on = p.bot || now - (seen[p.id] || 0) < 16000;
       if (p.on !== on) { p.on = on; changed = true; }
     });
     if (changed) commit(); else pushState();
@@ -113,30 +158,43 @@
   function hostCtx() {
     return {
       pub: H.s.game, secret: H.secret, opts: H.s.opts, now: Date.now(),
-      players: H.s.players.map(function (p) { return { id: p.id, name: p.name }; }),
+      players: H.s.players.map(function (p) { return { id: p.id, name: p.name, bot: !!p.bot }; }),
+      humans: H.s.players.filter(function (p) { return !p.bot; }).map(function (p) { return { id: p.id, name: p.name }; }),
       isBoss: function (pid) { return pid === 'host' || pid === H.s.vip; },
-      commit: commit, shuffle: shuffle,
+      isBot: function (pid) { return H.s.players.some(function (p) { return p.id === pid && p.bot; }); },
+      commit: commit, shuffle: shuffle, pick: pick, spell: spell,
       toLobby: function () { H.s.phase = 'lobby'; H.s.game = null; H.secret = null; commit(); }
     };
   }
   function hostTick() {
     var g = games[H.s.gameId];
-    if (H.s.phase === 'play' && g && g.tick) g.tick(hostCtx());
+    if (H.s.phase !== 'play' || !g) return;
+    try {
+      if (g.tick) g.tick(hostCtx());
+      if (g.botAct) H.s.players.forEach(function (p) {
+        if (!p.bot || H.s.phase !== 'play') return;
+        var now = Date.now();
+        if (!botDue[p.id]) { if (g.botAct(hostCtx(), p.id)) botDue[p.id] = now + 1500 + Math.random() * 3500; }
+        else if (now >= botDue[p.id]) {
+          delete botDue[p.id];
+          var a = g.botAct(hostCtx(), p.id);
+          if (a) g.onAction(hostCtx(), p.id, a);
+        }
+      });
+    } catch (e) { console.error(e); }
   }
   function hostOnMsg(m) {
     if (!m || typeof m !== 'object') return;
-    var s = H.s, p, i;
+    var s = H.s, p;
     if (m.t === 'hello') {
       var name = cleanName(m.name);
-      if (!m.pid || !name) return;
+      if (!m.pid || !name || String(m.pid).indexOf('bot-') === 0) return;
       seen[m.pid] = Date.now();
       p = s.players.find(function (x) { return x.id === m.pid; });
       if (p) { p.name = name; p.on = true; }
       else {
         if (s.players.length >= MAX_PLAYERS) { transport.send({ t: 'nope', pid: m.pid, why: 'This room is full.' }); return; }
-        var used = s.players.map(function (x) { return x.color; });
-        var color = COLORS.find(function (c) { return used.indexOf(c) < 0; }) || COLORS[0];
-        s.players.push({ id: m.pid, name: name, color: color, on: true });
+        s.players.push({ id: m.pid, name: name, color: freeColor(), on: true });
         if (!s.vip) s.vip = m.pid;
       }
       commit();
@@ -145,7 +203,7 @@
     } else if (m.t === 'leave') {
       if (s.phase === 'lobby') removePlayer(m.pid);
     } else if (m.t === 'act' && m.a) {
-      if (m.pid !== 'host' && !s.players.some(function (x) { return x.id === m.pid; })) return;
+      if (m.pid !== 'host' && !s.players.some(function (x) { return x.id === m.pid && !x.bot; })) return;
       seen[m.pid] = Date.now();
       if (m.a.sys) sysAction(m.pid, m.a);
       else if (s.phase === 'play' && games[s.gameId]) {
@@ -153,10 +211,14 @@
       }
     }
   }
+  function freeColor() {
+    var used = H.s.players.map(function (x) { return x.color; });
+    return COLORS.find(function (c) { return used.indexOf(c) < 0; }) || COLORS[0];
+  }
   function removePlayer(pid) {
     var s = H.s;
     s.players = s.players.filter(function (x) { return x.id !== pid; });
-    if (s.vip === pid) s.vip = s.players[0] ? s.players[0].id : null;
+    if (s.vip === pid) { var h = s.players.find(function (x) { return !x.bot; }); s.vip = h ? h.id : null; }
     commit();
   }
   function sysAction(pid, a) {
@@ -170,13 +232,21 @@
       if (op && op.choices.some(function (c) { return c.v === a.v; })) { s.opts[a.id] = a.v; commit(); }
     } else if (a.sys === 'start' && s.phase === 'lobby') {
       g = games[s.gameId];
-      if (!g || s.players.length < (g.minPlayers || 2)) return;
+      if (!g || s.players.length < (g.minPlayers || 2) || !s.players.some(function (x) { return !x.bot; })) return;
       s.opts = Object.assign(defaultOpts(g), s.opts);
-      s.phase = 'play'; s.run++; s.game = {}; H.secret = {};
+      s.phase = 'play'; s.run++; s.game = {}; H.secret = {}; botDue = {};
       g.setup(hostCtx());
       commit();
     } else if (a.sys === 'lobby') {
       s.phase = 'lobby'; s.game = null; H.secret = null; commit();
+    } else if (a.sys === 'addbot' && s.phase === 'lobby' && s.players.length < MAX_PLAYERS) {
+      var taken = s.players.map(function (x) { return x.name; });
+      var nm = BOT_NAMES.find(function (n) { return taken.indexOf(n) < 0; });
+      if (!nm) return;
+      s.players.push({ id: 'bot-' + rid(), name: nm, color: freeColor(), on: true, bot: true }); commit();
+    } else if (a.sys === 'rmbot' && s.phase === 'lobby') {
+      var bots = s.players.filter(function (x) { return x.bot; });
+      if (bots.length) removePlayer(bots[bots.length - 1].id);
     } else if (a.sys === 'kick' && pid === 'host' && s.phase === 'lobby') {
       removePlayer(a.pid);
     } else if (a.sys === 'newroom' && pid === 'host') {
@@ -185,7 +255,7 @@
   }
   function hostSend(a) { hostOnMsg({ t: 'act', pid: 'host', a: a }); }
 
-  /* ---------- host rendering ---------- */
+  /* ---------- shared rendering ---------- */
   var qrCache = {};
   function qrSvg(url) {
     if (qrCache[url]) return qrCache[url];
@@ -198,56 +268,64 @@
     return '<span class="conn conn-' + conn + '"><i></i>' + label + '</span>';
   }
   function chip(p, extra) {
-    return '<span class="chip' + (p.on === false ? ' away' : '') + '" style="--c:' + esc(p.color) + '">' +
-      '<b>' + esc(p.name.charAt(0).toUpperCase()) + '</b>' + esc(p.name) + (extra || '') + '</span>';
+    return '<span class="chip' + (p.on === false ? ' away' : '') + (p.bot ? ' bot' : '') + '" style="--c:' + esc(p.color) + '">' +
+      '<b>' + (p.bot ? '\u2699' : esc(p.name.charAt(0).toUpperCase())) + '</b>' + esc(p.name) + (extra || '') + '</span>';
   }
   function view(me, local) {
     var s = me === 'host' ? H.s : P.s;
     return {
       pub: s.game, players: s.players, opts: s.opts, me: me, local: local,
       isHost: me === 'host', isBoss: me === 'host' || me === s.vip, esc: esc, chip: chip, now: Date.now(),
+      spell: spell, fact: factHtml, confetti: confetti,
       player: function (id) { return s.players.find(function (p) { return p.id === id; }) || { id: id, name: 'Someone', color: '#999' }; }
     };
   }
-  function optionsHtml(s, g, canEdit) {
+  function sysBtn(obj) { return " data-sys='" + esc(JSON.stringify(obj)) + "'"; }
+  function optionsHtml(s, g) {
     return (g.options || []).map(function (op) {
       return '<div class="opt"><span>' + esc(op.label) + '</span><div class="seg">' + op.choices.map(function (c) {
-        var on = s.opts[op.id] === c.v;
-        return canEdit
-          ? '<button class="' + (on ? 'on' : '') + '" data-sys=\'' + esc(JSON.stringify({ sys: 'opt', id: op.id, v: c.v })) + '\'>' + esc(c.label) + '</button>'
-          : (on ? '<button class="on" disabled>' + esc(c.label) + '</button>' : '');
+        return '<button class="' + (s.opts[op.id] === c.v ? 'on' : '') + '"' + sysBtn({ sys: 'opt', id: op.id, v: c.v }) + '>' + esc(c.label) + '</button>';
       }).join('') + '</div></div>';
     }).join('');
+  }
+  function gameCards(s, small) {
+    return gameOrder.map(function (id) {
+      var gg = games[id];
+      return '<button class="gamecard' + (id === s.gameId ? ' on' : '') + '" style="--g:' + esc(gg.color || '#ffb627') + '"' + sysBtn({ sys: 'pick', game: id }) + '>' +
+        '<strong>' + esc(gg.name) + '</strong><span>' + esc(gg.tagline || '') + '</span>' +
+        (small ? '' : '<small>' + (gg.minPlayers || 2) + '+ players' + (gg.versus ? ' \u00b7 everyone vs The Game' : '') + '</small>') + '</button>';
+    }).join('');
+  }
+  function startLabel(s, g) {
+    var need = g ? (g.minPlayers || 2) : 2;
+    if (!g) return { ok: false, text: 'Pick a game' };
+    if (s.players.length < need) return { ok: false, text: 'Need ' + (need - s.players.length) + ' more. Add a bot?' };
+    return { ok: true, text: 'Start ' + g.name };
   }
   function hostHtml() {
     var s = H.s, g = games[s.gameId], url = joinUrl(s.code);
     var shortUrl = (location.host + location.pathname).replace(/\/index\.html$/, '/').replace(/\/$/, '');
     var head = '<header class="tv-head"><div class="brand">' + esc(APP) + '</div>' +
       '<div class="tv-meta">' + connDot() +
-      (s.phase === 'play' ? '<span class="joinhint">Join at <b>' + esc(shortUrl) + '</b> with code <b class="code-sm">' + esc(s.code) + '</b></span>' : '') +
+      (s.phase === 'play' ? '<span class="joinhint">' + esc(g.name) + ' \u00b7 join at <b>' + esc(shortUrl) + '</b> code <b class="code-sm">' + esc(s.code) + '</b></span>' : '') +
       '<button class="ghost" data-ui="fs">Full screen</button></div></header>';
     if (s.phase === 'lobby') {
-      var need = g ? (g.minPlayers || 2) : 2, ready = g && s.players.length >= need;
+      var st = startLabel(s, g), bots = s.players.filter(function (p) { return p.bot; }).length;
       return '<div class="tv">' + head + '<main class="lobby">' +
-        '<section class="joinbox"><div class="qr">' + qrSvg(url) + '</div>' +
+        '<section class="lobbyleft"><div class="joinbox"><div class="qr">' + qrSvg(url) + '</div>' +
         '<div class="joinsteps"><p class="eyebrow">Join on your phone</p>' +
         '<p class="step">Scan the code, or go to</p><p class="url">' + esc(shortUrl) + '</p>' +
-        '<p class="step">and enter</p><p class="code">' + esc(s.code) + '</p></div></section>' +
+        '<p class="step">and enter</p><p class="code">' + esc(s.code) + '</p></div></div>' + factHtml() + '</section>' +
         '<section class="lobbyside"><div><p class="eyebrow">Players ' + s.players.length + '</p><div class="chips big">' +
         (s.players.length ? s.players.map(function (p) {
-          return '<button class="chipbtn" title="Remove ' + esc(p.name) + '" data-sys=\'' + esc(JSON.stringify({ sys: 'kick', pid: p.id })) + '\'>' +
-            chip(p, p.id === s.vip ? '<em>leader</em>' : '') + '</button>';
-        }).join('') : '<p class="muted">Waiting for the first player. The first one in can start the game from their phone.</p>') +
-        '</div></div>' +
-        '<div><p class="eyebrow">Game</p><div class="gamegrid">' + gameOrder.map(function (id) {
-          var gg = games[id];
-          return '<button class="gamecard' + (id === s.gameId ? ' on' : '') + '" data-sys=\'' + esc(JSON.stringify({ sys: 'pick', game: id })) + '\'>' +
-            '<strong>' + esc(gg.name) + '</strong><span>' + esc(gg.tagline || '') + '</span>' +
-            '<small>' + (gg.minPlayers || 2) + ' or more players</small></button>';
-        }).join('') + '</div>' + (g ? optionsHtml(s, g, true) : '') + '</div>' +
-        '<div class="startrow"><button class="primary xl" data-sys=\'{"sys":"start"}\'' + (ready ? '' : ' disabled') + '>' +
-        (ready ? 'Start ' + esc(g.name) : 'Need ' + (need - s.players.length) + ' more to start') + '</button>' +
-        '<button class="ghost" data-sys=\'{"sys":"newroom"}\'>New room code</button></div>' +
+          return '<button class="chipbtn" title="Remove ' + esc(p.name) + '"' + sysBtn({ sys: 'kick', pid: p.id }) + '>' +
+            chip(p, p.id === s.vip ? '<em>leader</em>' : p.bot ? '<em>bot</em>' : '') + '</button>';
+        }).join('') : '<p class="muted">Waiting for the first player. The first one in can run the game from their phone.</p>') +
+        '</div><div class="botrow"><button class="ghost"' + sysBtn({ sys: 'addbot' }) + '>Add a bot player</button>' +
+        (bots ? '<button class="ghost"' + sysBtn({ sys: 'rmbot' }) + '>Remove a bot</button>' : '') + '</div></div>' +
+        '<div><p class="eyebrow">Game</p><div class="gamegrid">' + gameCards(s) + '</div>' + (g ? optionsHtml(s, g) : '') + '</div>' +
+        '<div class="startrow"><button class="primary xl"' + sysBtn({ sys: 'start' }) + (st.ok ? '' : ' disabled') + '>' + esc(st.text) + '</button>' +
+        '<button class="ghost"' + sysBtn({ sys: 'newroom' }) + '>New room code</button></div>' +
         '</section></main></div>';
     }
     var body = '';
@@ -316,20 +394,19 @@
       (stale ? '<p class="banner">Lost the TV. Reconnecting…</p>' : '');
     var boss = s.vip === P.id, g = games[s.gameId];
     if (s.phase === 'lobby') {
-      var need = g ? (g.minPlayers || 2) : 2, ready = g && s.players.length >= need;
+      var st = startLabel(s, g), bots = s.players.filter(function (p) { return p.bot; }).length;
       var inner = '<h1>You\u2019re in, ' + esc(me.name) + '.</h1>';
       if (boss) {
         inner += '<p class="muted">You\u2019re the leader. Pick the game and start when everyone is in.</p>' +
-          '<div class="stack">' + gameOrder.map(function (id) {
-            var gg = games[id];
-            return '<button class="gamecard' + (id === s.gameId ? ' on' : '') + '" data-sys=\'' + esc(JSON.stringify({ sys: 'pick', game: id })) + '\'><strong>' + esc(gg.name) + '</strong><span>' + esc(gg.tagline || '') + '</span></button>';
-          }).join('') + '</div>' + (g ? optionsHtml(s, g, true) : '') +
-          '<button class="primary" data-sys=\'{"sys":"start"}\'' + (ready ? '' : ' disabled') + '>' + (ready ? 'Start with ' + s.players.length + ' players' : 'Need ' + (need - s.players.length) + ' more') + '</button>';
+          '<div class="stack">' + gameCards(s, true) + '</div>' + (g ? optionsHtml(s, g) : '') +
+          '<div class="row"><button class="ghost grow"' + sysBtn({ sys: 'addbot' }) + '>Add a bot</button>' +
+          (bots ? '<button class="ghost grow"' + sysBtn({ sys: 'rmbot' }) + '>Remove a bot</button>' : '') + '</div>' +
+          '<button class="primary"' + sysBtn({ sys: 'start' }) + (st.ok ? '' : ' disabled') + '>' + esc(st.text) + '</button>';
       } else {
         var lead = s.players.find(function (p) { return p.id === s.vip; });
         inner += '<p class="muted">Up next: ' + esc(g ? g.name : 'a game') + '. ' + esc(lead ? lead.name : 'The leader') + ' starts it.</p>';
       }
-      inner += '<div class="chips">' + s.players.map(function (p) { return chip(p); }).join('') + '</div>' +
+      inner += '<div class="chips">' + s.players.map(function (p) { return chip(p); }).join('') + '</div>' + factHtml() +
         '<button class="ghost" data-ui="leave">Leave room</button>';
       return '<div class="phone">' + bar + '<main class="ph-main">' + inner + '</main></div>';
     }
@@ -354,12 +431,22 @@
   /* =====================================================================
    * RENDER + EVENTS
    * ===================================================================== */
+  function currentGame() { var s = mode === 'host' ? H.s : (P && P.s); return s && s.phase === 'play' ? games[s.gameId] : null; }
+  function currentView() { return mode === 'host' ? view('host', hostLocal) : view(P.id, P.local); }
+  var api = {
+    hold: function (b) { hold = !!b; if (!hold) render(); },
+    send: function (a) { send(a); }
+  };
+  function mount() {
+    var g = currentGame();
+    if (g && g.mount) { try { g.mount(app, currentView(), api); } catch (e) { console.error(e); } }
+  }
   function render() {
-    if (!started) return;
+    if (!started || hold) return;
     var html = mode === 'host' ? hostHtml() : mode === 'play' ? playHtml() : homeHtml();
     if (html === lastHtml) return;
     var a = document.activeElement, keep = null;
-    if (a && a.id && /^(INPUT|TEXTAREA)$/.test(a.tagName)) keep = { id: a.id, v: a.value, s: a.selectionStart, e: a.selectionEnd };
+    if (a && a.id && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'range') keep = { id: a.id, v: a.value, s: a.selectionStart, e: a.selectionEnd };
     var sc = window.scrollY;
     app.innerHTML = html; lastHtml = html;
     if (keep) {
@@ -368,17 +455,18 @@
     }
     window.scrollTo(0, sc);
     document.body.className = 'mode-' + mode;
+    mount();
   }
-  function currentGame() { var s = mode === 'host' ? H.s : (P && P.s); return s && s.phase === 'play' ? games[s.gameId] : null; }
   function send(a) { if (mode === 'host') hostSend(a); else playSend(a); }
   function localCall(name, arg, form) {
     var g = currentGame(); if (!g || !g.onLocal) return;
-    var v = mode === 'host' ? view('host', hostLocal) : view(P.id, P.local);
-    var out = g.onLocal(v, name, arg, form);
+    var out = g.onLocal(currentView(), name, arg, form);
     if (out) send(out);
-    render();
+    render(); mount();
   }
+  var suppressClick = false;
   function onClick(e) {
+    if (suppressClick) return;
     var t = e.target.closest('[data-sys],[data-act],[data-local],[data-ui]');
     if (!t || t.disabled || t.tagName === 'FORM') return;
     if (mode === 'host' && navigator.wakeLock && !hostUi.wake) { hostUi.wake = true; navigator.wakeLock.request('screen').catch(function () { }); }
@@ -406,8 +494,49 @@
       var c = data.code.toUpperCase().replace(/[^A-Z]/g, ''); if (c.length !== 4) return;
       location.href = location.pathname + '?room=' + c + (FORCE_LOCAL ? '&local=1' : '');
     } else if (f.dataset.local) {
-      f.reset(); localCall(f.dataset.local, f.dataset.arg, data);
+      f.reset(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      localCall(f.dataset.local, f.dataset.arg, data);
     }
+  }
+  // Sliders and other live inputs: tell the game without re-rendering.
+  function onInput(e) {
+    var t = e.target; if (!t.dataset || !t.dataset.input) return;
+    var g = currentGame(); if (g && g.onLocal) g.onLocal(currentView(), t.dataset.input, t.value);
+  }
+  /* Drag and drop: any [data-drag="id"] can be dropped on a [data-drop="id"].
+   * The game gets onLocal(view, 'drop', dragId, {to: dropId}). */
+  var drag = null;
+  function onDown(e) {
+    var t = e.target.closest('[data-drag]'); if (!t) return;
+    drag = { el: t, id: t.dataset.drag, x: e.clientX, y: e.clientY, ghost: null };
+  }
+  function onMove(e) {
+    if (!drag) return;
+    if (!drag.ghost) {
+      if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 10) return;
+      var r = drag.el.getBoundingClientRect();
+      drag.ox = drag.x - r.left; drag.oy = drag.y - r.top;
+      drag.ghost = drag.el.cloneNode(true);
+      drag.ghost.className += ' ghost-drag';
+      drag.ghost.style.cssText = 'position:fixed;left:0;top:0;width:' + r.width + 'px;pointer-events:none;z-index:99;margin:0';
+      document.body.appendChild(drag.ghost);
+      drag.el.classList.add('dragging');
+      hold = true;
+    }
+    drag.ghost.style.transform = 'translate(' + (e.clientX - drag.ox) + 'px,' + (e.clientY - drag.oy) + 'px) rotate(-2deg)';
+    var under = document.elementFromPoint(e.clientX, e.clientY), d = under && under.closest('[data-drop]');
+    if (drag.over && drag.over !== d) drag.over.classList.remove('over');
+    if (d) d.classList.add('over');
+    drag.over = d;
+  }
+  function onUp(e) {
+    if (!drag) return;
+    var d = drag; drag = null;
+    if (!d.ghost) return;
+    d.ghost.remove(); d.el.classList.remove('dragging'); if (d.over) d.over.classList.remove('over');
+    hold = false; suppressClick = true; setTimeout(function () { suppressClick = false; }, 60);
+    var under = document.elementFromPoint(e.clientX, e.clientY), t = under && under.closest('[data-drop]');
+    if (t) localCall('drop', d.id, { to: t.dataset.drop }); else render();
   }
   function route() {
     var code = (params.get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
@@ -431,9 +560,14 @@
       started = true;
       document.addEventListener('click', onClick);
       document.addEventListener('submit', onSubmit);
+      document.addEventListener('input', onInput);
+      document.addEventListener('pointerdown', onDown);
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', onUp);
+      document.addEventListener('pointercancel', onUp);
       window.addEventListener('hashchange', route);
       route();
     },
-    esc: esc, shuffle: shuffle
+    esc: esc, shuffle: shuffle, pick: pick, spell: spell
   };
 })();
