@@ -94,13 +94,22 @@
         '<p class="mc-last ' + (p.last ? (p.last.ok ? 'ok' : 'miss') : '') + '" data-n="' + p.flash + '">' + (p.last ? (p.last.ok ? e(v.player(p.last.by).name) + ' hit the ' + e(p.last.part) + '.' : 'Nobody hit the ' + e(p.last.part) + '. Hull damaged.') : 'Read your order out loud. Flip what you hear.') + '</p>' +
         '<p class="gm-rule">Orders are on your phones. The switch you need is on someone else\u2019s.</p>';
     },
+    mount: function () {
+      if (this._t) return;
+      // One small timer moves the countdown bar. Nothing else on the screen is touched.
+      this._t = setInterval(function () {
+        var o = document.querySelector('.mc-order'); if (!o) return;
+        var pct = Math.max(0, Math.min(100, (Number(o.dataset.due) - Date.now()) / (Number(o.dataset.span) * 1000) * 100));
+        o.querySelector('.mc-timer i').style.width = pct.toFixed(1) + '%';
+        o.classList.toggle('hot', pct < 30);
+      }, 200);
+    },
     renderPlayer: function (v) {
       var p = v.pub, e = v.esc, pr = v.priv;
       if (p.phase === 'over') return '<h1>' + (p.won ? 'You saved the ship.' : 'Mission failed. Flight insurance pending.') + '</h1>' + (v.isBoss ? '<button class="primary" data-act=\'{"type":"again"}\'>Fly again</button><button class="ghost" data-sys=\'{"sys":"lobby"}\'>Pick another game</button>' : '');
       if (p.crew.indexOf(v.me) < 0) return '<h1>You\u2019re on the next flight.</h1>' + v.fact();
       if (!pr) return '<h1>Booting your console…</h1>';
-      var left = Math.max(0, pr.due - v.now), pct = Math.max(0, Math.min(100, left / (pr.span * 1000) * 100));
-      return '<div class="mc-order' + (pct < 30 ? ' hot' : '') + '"><small>Shout this</small><b>' + e(pr.order) + '!</b><div class="mc-timer"><i style="width:' + pct.toFixed(0) + '%"></i></div></div>' +
+      return '<div class="mc-order" data-due="' + pr.due + '" data-span="' + pr.span + '"><small>Shout this</small><b>' + e(pr.order) + '!</b><div class="mc-timer"><i></i></div></div>' +
         '<p class="eyebrow">Your switches</p><div class="mc-panel">' + pr.panel.map(function (part) {
           return '<button class="mc-switch" data-act=\'' + e(JSON.stringify({ type: 'flip', part: part })) + '\'>' + e(part) + '</button>';
         }).join('') + '</div>';
