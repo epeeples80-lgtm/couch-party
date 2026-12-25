@@ -1,0 +1,439 @@
+/* Couch Party platform core.
+ *
+ * One screen (the TV) hosts a room and owns the game state. Phones join the
+ * room with a code, send actions to the TV, and render whatever state the TV
+ * broadcasts. Games are plug-ins registered with Party.registerGame(); see
+ * games/template-game.js and the README for the API.
+ */
+(function () {
+  'use strict';
+
+  var CFG = window.PARTY_CONFIG || {};
+  var APP = CFG.appName || 'Couch Party';
+  var games = {};
+  var gameOrder = [];
+  var app, mode, transport, conn = 'wait', lastHtml = null, started = false;
+  var params = new URLSearchParams(location.search);
+  var FORCE_LOCAL = params.has('local');
+  var COLORS = ['#ffb627', '#ff6b5e', '#4fd6a8', '#6cb8ff', '#f58cd0', '#b7e04a',
+    '#ff9a4d', '#a694ff', '#3fd0e0', '#ffd97a', '#e97b9c', '#8fe3b0'];
+  var MAX_PLAYERS = 12;
+
+  /* ---------- helpers ---------- */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function load(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
+  function drop(k) { try { localStorage.removeItem(k); } catch (e) { } }
+  function rid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
+  function newCode() {
+    var a = 'ABCDEFGHJKLMNPQRSTVWXYZ', c = '';
+    for (var i = 0; i < 4; i++) c += a[Math.floor(Math.random() * a.length)];
+    return c;
+  }
+  function cleanName(n) { return String(n || '').replace(/\s+/g, ' ').trim().slice(0, 14); }
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function joinUrl(code) {
+    return location.origin + location.pathname + '?room=' + code + (FORCE_LOCAL ? '&local=1' : '');
+  }
+  function isLocal() { return FORCE_LOCAL || !window.supabase || !CFG.supabaseUrl || !CFG.supabaseKey; }
+
+  /* ---------- transport: Supabase Realtime broadcast, or same-browser demo ---------- */
+  var sb = null;
+  function makeTransport(code, onMsg, onStatus) {
+    if (isLocal()) {
+      var bc = new BroadcastChannel('couch-party-' + code);
+      bc.onmessage = function (e) { onMsg(e.data); };
+      setTimeout(function () { onStatus('on'); }, 0);
+      return { send: function (m) { bc.postMessage(m); }, close: function () { bc.close(); } };
+    }
+    sb = sb || window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      realtime: { params: { eventsPerSecond: 20 } }
+    });
+    var ch = sb.channel('couch-party-' + code, { config: { broadcast: { self: false } } });
+    ch.on('broadcast', { event: 'm' }, function (e) { onMsg(e.payload); });
+    ch.subscribe(function (st) {
+      onStatus(st === 'SUBSCRIBED' ? 'on' : (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') ? 'off' : 'wait');
+    });
+    return {
+      send: function (m) { try { ch.send({ type: 'broadcast', event: 'm', payload: m }); } catch (e) { } },
+      close: function () { try { sb.removeChannel(ch); } catch (e) { } }
+    };
+  }
+
+  /* =====================================================================
+   * HOST (the TV)
+   * ===================================================================== */
+  var H = null, seen = {}, hostLocal = {}, hostUi = {};
+
+  function freshRoom() {
+    return {
+      s: { code: newCode(), phase: 'lobby', gameId: gameOrder[0] || null, opts: {}, players: [], vip: null, game: null, run: 0 },
+      secret: null, at: Date.now()
+    };
+  }
+  function defaultOpts(g) {
+    var o = {};
+    (g && g.options || []).forEach(function (op) { o[op.id] = op.def; });
+    return o;
+  }
+  function hostInit() {
+    var saved = load('cp-host');
+    H = (saved && saved.s && Date.now() - saved.at < 8 * 3600e3) ? saved : freshRoom();
+    if (!games[H.s.gameId]) { H.s.gameId = gameOrder[0] || null; H.s.phase = 'lobby'; H.s.game = null; }
+    if (H.s.phase === 'lobby') H.s.opts = Object.assign(defaultOpts(games[H.s.gameId]), H.s.opts);
+    H.s.players.forEach(function (p) { seen[p.id] = Date.now(); });
+    hostConnect();
+    setInterval(heartbeat, 3000);
+    setInterval(hostTick, 400);
+  }
+  function hostConnect() {
+    if (transport) transport.close();
+    conn = 'wait';
+    transport = makeTransport(H.s.code, hostOnMsg, function (st) { conn = st; if (st === 'on') pushState(); render(); });
+  }
+  function pushState() { if (transport) transport.send({ t: 'state', s: H.s }); }
+  function commit() { H.at = Date.now(); save('cp-host', H); pushState(); render(); }
+  function heartbeat() {
+    var changed = false, now = Date.now();
+    H.s.players.forEach(function (p) {
+      var on = now - (seen[p.id] || 0) < 16000;
+      if (p.on !== on) { p.on = on; changed = true; }
+    });
+    if (changed) commit(); else pushState();
+  }
+  function hostCtx() {
+    return {
+      pub: H.s.game, secret: H.secret, opts: H.s.opts, now: Date.now(),
+      players: H.s.players.map(function (p) { return { id: p.id, name: p.name }; }),
+      isBoss: function (pid) { return pid === 'host' || pid === H.s.vip; },
+      commit: commit, shuffle: shuffle,
+      toLobby: function () { H.s.phase = 'lobby'; H.s.game = null; H.secret = null; commit(); }
+    };
+  }
+  function hostTick() {
+    var g = games[H.s.gameId];
+    if (H.s.phase === 'play' && g && g.tick) g.tick(hostCtx());
+  }
+  function hostOnMsg(m) {
+    if (!m || typeof m !== 'object') return;
+    var s = H.s, p, i;
+    if (m.t === 'hello') {
+      var name = cleanName(m.name);
+      if (!m.pid || !name) return;
+      seen[m.pid] = Date.now();
+      p = s.players.find(function (x) { return x.id === m.pid; });
+      if (p) { p.name = name; p.on = true; }
+      else {
+        if (s.players.length >= MAX_PLAYERS) { transport.send({ t: 'nope', pid: m.pid, why: 'This room is full.' }); return; }
+        var used = s.players.map(function (x) { return x.color; });
+        var color = COLORS.find(function (c) { return used.indexOf(c) < 0; }) || COLORS[0];
+        s.players.push({ id: m.pid, name: name, color: color, on: true });
+        if (!s.vip) s.vip = m.pid;
+      }
+      commit();
+    } else if (m.t === 'ping') {
+      seen[m.pid] = Date.now();
+    } else if (m.t === 'leave') {
+      if (s.phase === 'lobby') removePlayer(m.pid);
+    } else if (m.t === 'act' && m.a) {
+      if (m.pid !== 'host' && !s.players.some(function (x) { return x.id === m.pid; })) return;
+      seen[m.pid] = Date.now();
+      if (m.a.sys) sysAction(m.pid, m.a);
+      else if (s.phase === 'play' && games[s.gameId]) {
+        try { games[s.gameId].onAction(hostCtx(), m.pid, m.a); } catch (e) { console.error(e); }
+      }
+    }
+  }
+  function removePlayer(pid) {
+    var s = H.s;
+    s.players = s.players.filter(function (x) { return x.id !== pid; });
+    if (s.vip === pid) s.vip = s.players[0] ? s.players[0].id : null;
+    commit();
+  }
+  function sysAction(pid, a) {
+    var s = H.s, boss = pid === 'host' || pid === s.vip, g;
+    if (!boss) return;
+    if (a.sys === 'pick' && s.phase === 'lobby' && games[a.game]) {
+      s.gameId = a.game; s.opts = defaultOpts(games[a.game]); commit();
+    } else if (a.sys === 'opt' && s.phase === 'lobby') {
+      g = games[s.gameId];
+      var op = (g.options || []).find(function (o) { return o.id === a.id; });
+      if (op && op.choices.some(function (c) { return c.v === a.v; })) { s.opts[a.id] = a.v; commit(); }
+    } else if (a.sys === 'start' && s.phase === 'lobby') {
+      g = games[s.gameId];
+      if (!g || s.players.length < (g.minPlayers || 2)) return;
+      s.opts = Object.assign(defaultOpts(g), s.opts);
+      s.phase = 'play'; s.run++; s.game = {}; H.secret = {};
+      g.setup(hostCtx());
+      commit();
+    } else if (a.sys === 'lobby') {
+      s.phase = 'lobby'; s.game = null; H.secret = null; commit();
+    } else if (a.sys === 'kick' && pid === 'host' && s.phase === 'lobby') {
+      removePlayer(a.pid);
+    } else if (a.sys === 'newroom' && pid === 'host') {
+      H = freshRoom(); seen = {}; hostLocal = {}; save('cp-host', H); hostConnect(); render();
+    }
+  }
+  function hostSend(a) { hostOnMsg({ t: 'act', pid: 'host', a: a }); }
+
+  /* ---------- host rendering ---------- */
+  var qrCache = {};
+  function qrSvg(url) {
+    if (qrCache[url]) return qrCache[url];
+    if (!window.qrcode) return '';
+    var q = window.qrcode(0, 'M'); q.addData(url); q.make();
+    return (qrCache[url] = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }));
+  }
+  function connDot() {
+    var label = conn === 'on' ? (isLocal() ? 'Demo mode, this browser only' : 'Live') : conn === 'off' ? 'Offline, retrying' : 'Connecting';
+    return '<span class="conn conn-' + conn + '"><i></i>' + label + '</span>';
+  }
+  function chip(p, extra) {
+    return '<span class="chip' + (p.on === false ? ' away' : '') + '" style="--c:' + esc(p.color) + '">' +
+      '<b>' + esc(p.name.charAt(0).toUpperCase()) + '</b>' + esc(p.name) + (extra || '') + '</span>';
+  }
+  function view(me, local) {
+    var s = me === 'host' ? H.s : P.s;
+    return {
+      pub: s.game, players: s.players, opts: s.opts, me: me, local: local,
+      isHost: me === 'host', isBoss: me === 'host' || me === s.vip, esc: esc, chip: chip, now: Date.now(),
+      player: function (id) { return s.players.find(function (p) { return p.id === id; }) || { id: id, name: 'Someone', color: '#999' }; }
+    };
+  }
+  function optionsHtml(s, g, canEdit) {
+    return (g.options || []).map(function (op) {
+      return '<div class="opt"><span>' + esc(op.label) + '</span><div class="seg">' + op.choices.map(function (c) {
+        var on = s.opts[op.id] === c.v;
+        return canEdit
+          ? '<button class="' + (on ? 'on' : '') + '" data-sys=\'' + esc(JSON.stringify({ sys: 'opt', id: op.id, v: c.v })) + '\'>' + esc(c.label) + '</button>'
+          : (on ? '<button class="on" disabled>' + esc(c.label) + '</button>' : '');
+      }).join('') + '</div></div>';
+    }).join('');
+  }
+  function hostHtml() {
+    var s = H.s, g = games[s.gameId], url = joinUrl(s.code);
+    var shortUrl = (location.host + location.pathname).replace(/\/index\.html$/, '/').replace(/\/$/, '');
+    var head = '<header class="tv-head"><div class="brand">' + esc(APP) + '</div>' +
+      '<div class="tv-meta">' + connDot() +
+      (s.phase === 'play' ? '<span class="joinhint">Join at <b>' + esc(shortUrl) + '</b> with code <b class="code-sm">' + esc(s.code) + '</b></span>' : '') +
+      '<button class="ghost" data-ui="fs">Full screen</button></div></header>';
+    if (s.phase === 'lobby') {
+      var need = g ? (g.minPlayers || 2) : 2, ready = g && s.players.length >= need;
+      return '<div class="tv">' + head + '<main class="lobby">' +
+        '<section class="joinbox"><div class="qr">' + qrSvg(url) + '</div>' +
+        '<div class="joinsteps"><p class="eyebrow">Join on your phone</p>' +
+        '<p class="step">Scan the code, or go to</p><p class="url">' + esc(shortUrl) + '</p>' +
+        '<p class="step">and enter</p><p class="code">' + esc(s.code) + '</p></div></section>' +
+        '<section class="lobbyside"><div><p class="eyebrow">Players ' + s.players.length + '</p><div class="chips big">' +
+        (s.players.length ? s.players.map(function (p) {
+          return '<button class="chipbtn" title="Remove ' + esc(p.name) + '" data-sys=\'' + esc(JSON.stringify({ sys: 'kick', pid: p.id })) + '\'>' +
+            chip(p, p.id === s.vip ? '<em>leader</em>' : '') + '</button>';
+        }).join('') : '<p class="muted">Waiting for the first player. The first one in can start the game from their phone.</p>') +
+        '</div></div>' +
+        '<div><p class="eyebrow">Game</p><div class="gamegrid">' + gameOrder.map(function (id) {
+          var gg = games[id];
+          return '<button class="gamecard' + (id === s.gameId ? ' on' : '') + '" data-sys=\'' + esc(JSON.stringify({ sys: 'pick', game: id })) + '\'>' +
+            '<strong>' + esc(gg.name) + '</strong><span>' + esc(gg.tagline || '') + '</span>' +
+            '<small>' + (gg.minPlayers || 2) + ' or more players</small></button>';
+        }).join('') + '</div>' + (g ? optionsHtml(s, g, true) : '') + '</div>' +
+        '<div class="startrow"><button class="primary xl" data-sys=\'{"sys":"start"}\'' + (ready ? '' : ' disabled') + '>' +
+        (ready ? 'Start ' + esc(g.name) : 'Need ' + (need - s.players.length) + ' more to start') + '</button>' +
+        '<button class="ghost" data-sys=\'{"sys":"newroom"}\'>New room code</button></div>' +
+        '</section></main></div>';
+    }
+    var body = '';
+    try { body = g.renderHost(view('host', hostLocal)); } catch (e) { console.error(e); body = '<p class="muted">This game hit an error. Go back to the lobby and start again.</p>'; }
+    return '<div class="tv">' + head + '<main class="stage">' + body + '</main>' +
+      '<footer class="tv-foot"><div class="chips">' + s.players.map(function (p) { return chip(p); }).join('') + '</div>' +
+      '<button class="ghost" data-ui="end">' + (hostUi.confirmEnd ? 'Click again to end this game' : 'Back to lobby') + '</button></footer></div>';
+  }
+
+  /* =====================================================================
+   * PLAYER (a phone)
+   * ===================================================================== */
+  var P = null;
+  function playInit(code) {
+    var me = load('cp-player') || {};
+    if (!me.id) { me.id = rid(); save('cp-player', me); }
+    P = { id: me.id, name: cleanName(me.name), code: code, s: null, local: {}, run: null, joined: false, lastState: 0, since: Date.now(), nope: null, lastHello: 0 };
+    if (P.name) playConnect();
+    setInterval(function () {
+      if (P.joined && transport && conn === 'on') transport.send({ t: 'ping', pid: P.id });
+    }, 5000);
+    setInterval(render, 1000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && P.joined) hello(true); });
+  }
+  function hello(force) {
+    if (!transport || conn !== 'on') return;
+    if (!force && Date.now() - P.lastHello < 2500) return;
+    P.lastHello = Date.now();
+    transport.send({ t: 'hello', pid: P.id, name: P.name });
+  }
+  function playConnect() {
+    P.joined = true; P.since = Date.now();
+    if (transport) transport.close();
+    transport = makeTransport(P.code, playOnMsg, function (st) { conn = st; if (st === 'on') hello(true); render(); });
+  }
+  function playOnMsg(m) {
+    if (!m || typeof m !== 'object') return;
+    if (m.t === 'nope' && m.pid === P.id) { P.nope = m.why; render(); return; }
+    if (m.t !== 'state' || !m.s || m.s.code !== P.code) return;
+    P.s = m.s; P.lastState = Date.now(); P.nope = null;
+    if (P.run !== m.s.run) { P.run = m.s.run; P.local = {}; }
+    if (!m.s.players.some(function (p) { return p.id === P.id; })) hello(false);
+    render();
+  }
+  function playSend(a) { if (transport) transport.send({ t: 'act', pid: P.id, a: a }); }
+
+  function playHtml() {
+    var top = '<header class="ph-head"><span class="brand">' + esc(APP) + '</span><span class="roomtag">Room ' + esc(P.code) + '</span></header>';
+    if (!P.joined) {
+      return '<div class="phone">' + top + '<main class="ph-main"><h1>What should we call you?</h1>' +
+        '<form data-ui="name" class="stack"><label for="nm" class="sr">Your name</label>' +
+        '<input id="nm" name="name" maxlength="14" autocomplete="off" autocapitalize="words" placeholder="Your name" required>' +
+        '<button class="primary">Join room ' + esc(P.code) + '</button></form></main></div>';
+    }
+    if (P.nope) return '<div class="phone">' + top + '<main class="ph-main"><h1>' + esc(P.nope) + '</h1><a class="btn ghost" href="' + esc(location.pathname) + '">Try another room</a></main></div>';
+    var s = P.s, me = s && s.players.find(function (p) { return p.id === P.id; });
+    if (!s || !me) {
+      var late = Date.now() - P.since > 8000;
+      return '<div class="phone">' + top + '<main class="ph-main"><h1>' + (late ? 'Can\u2019t find room ' + esc(P.code) : 'Finding the room…') + '</h1>' +
+        (late ? '<p class="muted">Check the code on the TV. The TV has to stay on the game page.</p><a class="btn ghost" href="' + esc(location.pathname) + '">Enter a different code</a>' : '<p class="muted">Hang tight.</p>') +
+        '</main></div>';
+    }
+    var stale = Date.now() - P.lastState > 12000;
+    var bar = '<header class="ph-head"><span class="mechip" style="--c:' + esc(me.color) + '"><b>' + esc(me.name.charAt(0).toUpperCase()) + '</b>' + esc(me.name) + '</span>' +
+      '<span class="roomtag">Room ' + esc(s.code) + '</span></header>' +
+      (stale ? '<p class="banner">Lost the TV. Reconnecting…</p>' : '');
+    var boss = s.vip === P.id, g = games[s.gameId];
+    if (s.phase === 'lobby') {
+      var need = g ? (g.minPlayers || 2) : 2, ready = g && s.players.length >= need;
+      var inner = '<h1>You\u2019re in, ' + esc(me.name) + '.</h1>';
+      if (boss) {
+        inner += '<p class="muted">You\u2019re the leader. Pick the game and start when everyone is in.</p>' +
+          '<div class="stack">' + gameOrder.map(function (id) {
+            var gg = games[id];
+            return '<button class="gamecard' + (id === s.gameId ? ' on' : '') + '" data-sys=\'' + esc(JSON.stringify({ sys: 'pick', game: id })) + '\'><strong>' + esc(gg.name) + '</strong><span>' + esc(gg.tagline || '') + '</span></button>';
+          }).join('') + '</div>' + (g ? optionsHtml(s, g, true) : '') +
+          '<button class="primary" data-sys=\'{"sys":"start"}\'' + (ready ? '' : ' disabled') + '>' + (ready ? 'Start with ' + s.players.length + ' players' : 'Need ' + (need - s.players.length) + ' more') + '</button>';
+      } else {
+        var lead = s.players.find(function (p) { return p.id === s.vip; });
+        inner += '<p class="muted">Up next: ' + esc(g ? g.name : 'a game') + '. ' + esc(lead ? lead.name : 'The leader') + ' starts it.</p>';
+      }
+      inner += '<div class="chips">' + s.players.map(function (p) { return chip(p); }).join('') + '</div>' +
+        '<button class="ghost" data-ui="leave">Leave room</button>';
+      return '<div class="phone">' + bar + '<main class="ph-main">' + inner + '</main></div>';
+    }
+    var body = '';
+    try { body = g.renderPlayer(view(P.id, P.local)); } catch (e) { console.error(e); body = '<p class="muted">Something went wrong on this screen. Watch the TV.</p>'; }
+    return '<div class="phone">' + bar + '<main class="ph-main">' + body + '</main></div>';
+  }
+
+  /* =====================================================================
+   * HOME
+   * ===================================================================== */
+  function homeHtml() {
+    return '<div class="home"><h1 class="logo">' + esc(APP) + '</h1>' +
+      '<p class="lede">Party games on the big screen. Everyone plays from their phone.</p>' +
+      '<div class="homegrid"><section><h2>On the TV or laptop</h2><p class="muted">Open this page on the screen everyone can see.</p>' +
+      '<a class="btn primary" href="#host">Host a room on this screen</a></section>' +
+      '<section><h2>On your phone</h2><form data-ui="code" class="stack"><label for="rc" class="sr">Room code</label>' +
+      '<input id="rc" name="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="Room code" required>' +
+      '<button class="primary">Join</button></form></section></div></div>';
+  }
+
+  /* =====================================================================
+   * RENDER + EVENTS
+   * ===================================================================== */
+  function render() {
+    if (!started) return;
+    var html = mode === 'host' ? hostHtml() : mode === 'play' ? playHtml() : homeHtml();
+    if (html === lastHtml) return;
+    var a = document.activeElement, keep = null;
+    if (a && a.id && /^(INPUT|TEXTAREA)$/.test(a.tagName)) keep = { id: a.id, v: a.value, s: a.selectionStart, e: a.selectionEnd };
+    var sc = window.scrollY;
+    app.innerHTML = html; lastHtml = html;
+    if (keep) {
+      var el = document.getElementById(keep.id);
+      if (el) { el.value = keep.v; el.focus(); try { el.setSelectionRange(keep.s, keep.e); } catch (e) { } }
+    }
+    window.scrollTo(0, sc);
+    document.body.className = 'mode-' + mode;
+  }
+  function currentGame() { var s = mode === 'host' ? H.s : (P && P.s); return s && s.phase === 'play' ? games[s.gameId] : null; }
+  function send(a) { if (mode === 'host') hostSend(a); else playSend(a); }
+  function localCall(name, arg, form) {
+    var g = currentGame(); if (!g || !g.onLocal) return;
+    var v = mode === 'host' ? view('host', hostLocal) : view(P.id, P.local);
+    var out = g.onLocal(v, name, arg, form);
+    if (out) send(out);
+    render();
+  }
+  function onClick(e) {
+    var t = e.target.closest('[data-sys],[data-act],[data-local],[data-ui]');
+    if (!t || t.disabled || t.tagName === 'FORM') return;
+    if (mode === 'host' && navigator.wakeLock && !hostUi.wake) { hostUi.wake = true; navigator.wakeLock.request('screen').catch(function () { }); }
+    if (t.dataset.sys) { try { send(JSON.parse(t.dataset.sys)); } catch (err) { } }
+    else if (t.dataset.act) { try { send(JSON.parse(t.dataset.act)); } catch (err) { } }
+    else if (t.dataset.local) localCall(t.dataset.local, t.dataset.arg);
+    else if (t.dataset.ui === 'fs') {
+      if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () { });
+    } else if (t.dataset.ui === 'end') {
+      if (hostUi.confirmEnd) { hostUi.confirmEnd = false; hostSend({ sys: 'lobby' }); }
+      else { hostUi.confirmEnd = true; setTimeout(function () { hostUi.confirmEnd = false; render(); }, 3500); render(); }
+    } else if (t.dataset.ui === 'leave') {
+      transport.send({ t: 'leave', pid: P.id });
+      location.href = location.pathname + (FORCE_LOCAL ? '?local=1' : '');
+    }
+  }
+  function onSubmit(e) {
+    var f = e.target; if (!f.dataset) return;
+    e.preventDefault();
+    var data = {}; new FormData(f).forEach(function (v, k) { data[k] = String(v); });
+    if (f.dataset.ui === 'name') {
+      var n = cleanName(data.name); if (!n) return;
+      P.name = n; save('cp-player', { id: P.id, name: n }); playConnect(); render();
+    } else if (f.dataset.ui === 'code') {
+      var c = data.code.toUpperCase().replace(/[^A-Z]/g, ''); if (c.length !== 4) return;
+      location.href = location.pathname + '?room=' + c + (FORCE_LOCAL ? '&local=1' : '');
+    } else if (f.dataset.local) {
+      f.reset(); localCall(f.dataset.local, f.dataset.arg, data);
+    }
+  }
+  function route() {
+    var code = (params.get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+    var next = code.length === 4 ? 'play' : location.hash === '#host' ? 'host' : 'home';
+    if (next === mode) return;
+    if (mode) { location.reload(); return; }
+    mode = next;
+    if (mode === 'host') hostInit(); else if (mode === 'play') playInit(code);
+    render();
+  }
+
+  window.Party = {
+    registerGame: function (def) {
+      if (!def || !def.id) return;
+      if (!games[def.id]) gameOrder.push(def.id);
+      games[def.id] = def;
+      if (started) render();
+    },
+    start: function () {
+      app = document.getElementById('app');
+      started = true;
+      document.addEventListener('click', onClick);
+      document.addEventListener('submit', onSubmit);
+      window.addEventListener('hashchange', route);
+      route();
+    },
+    esc: esc, shuffle: shuffle
+  };
+})();
