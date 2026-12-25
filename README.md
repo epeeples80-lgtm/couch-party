@@ -37,6 +37,10 @@ Waiting screens show fun facts from around the United States. Edit the list in `
 
 It shows up in the lobby. The template explains the whole API: the TV owns the state, phones send actions, and each game supplies one render function for the TV and one for phones.
 
+## Sound
+
+The TV plays a different background loop for each game, plus stings for reveals and wins. Phones make small click sounds. All of it is generated in the browser, so there are no audio files or streams. The first click on the TV turns sound on, and the Music button in the corner mutes the loop. Tracks live in `js/music.js`.
+
 ## Refreshing and stepping away
 
 Phones remember who they are. Refresh, lock the screen or answer a text, then come back and you are in the same seat with your cards where you left them. The TV can be refreshed mid-game too.
