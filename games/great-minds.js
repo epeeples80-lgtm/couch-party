@@ -38,7 +38,37 @@
     'Squirrel': ['acorn', 'tail', 'tree', 'nuts'], 'Chili': ['beans', 'spicy', 'bowl', 'cookoff'],
     'Sunburn': ['red', 'aloe', 'beach', 'peel'], 'Trampoline': ['bounce', 'springs', 'flip', 'backyard'],
     'Zipper': ['jacket', 'teeth', 'stuck', 'pants'], 'Ketchup': ['fries', 'tomato', 'bottle', 'squeeze'],
-    'Church': ['steeple', 'pews', 'Sunday', 'choir'], 'Tailgate': ['truck', 'stadium', 'cooler', 'pregame']
+    'Church': ['steeple', 'pews', 'Sunday', 'choir'], 'Tailgate': ['truck', 'stadium', 'cooler', 'pregame'],
+    "Receipt": ["paper","purchase","refund","proof"],
+    "Traffic": ["jam","cars","commute","horn"],
+    "Castle": ["moat","king","stone","tower"],
+    "Curtain": ["window","stage","fabric","drape"],
+    "Bargain": ["discount","deal","sale","cheap"],
+    "Secret": ["whisper","hidden","password","confession"],
+    "Mirage": ["desert","illusion","water","heat"],
+    "Vacation": ["trip","hotel","relax","beach"],
+    "Gravity": ["fall","Newton","Earth","weight"],
+    "Pantomime": ["silent","mime","gesture","acting"],
+    "Alibi": ["excuse","crime","witness","proof"],
+    "Compass": ["north","needle","direction","map"],
+    "Volleyball": ["net","serve","spike","beach"],
+    "Antique": ["old","vintage","valuable","furniture"],
+    "Picnic": ["basket","blanket","park","sandwich"],
+    "Suitcase": ["luggage","travel","zipper","pack"],
+    "Telescope": ["stars","lens","astronomy","observatory"],
+    "Pandemonium": ["chaos","noise","panic","uproar"],
+    "Apology": ["sorry","regret","forgive","mistake"],
+    "Auction": ["bid","gavel","price","sale"],
+    "Puzzle": ["pieces","solve","jigsaw","challenge"],
+    "Biscuit": ["butter","gravy","flaky","baked"],
+    "Traffic light": ["red","green","intersection","stop"],
+    "Moustache": ["lip","hair","beard","wax"],
+    "Flashlight": ["beam","dark","battery","torch"],
+    "Firefly": ["glow","insect","summer","light"],
+    "Passport": ["travel","border","stamp","identity"],
+    "Confetti": ["celebration","paper","party","parade"],
+    "Jealousy": ["envy","green","resentment","possessive"],
+    "Marathon": ["running","race","distance","finish"]
   };
   var KEYS = Object.keys(WORDS);
   function norm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/(es|s)$/, ''); }
@@ -50,12 +80,13 @@
     p.guesser = g.id;
     p.givers = ctx.players.filter(function (x) { return x.id !== g.id; }).map(function (x) { return x.id; });
     if (!sec.deck.length) sec.deck = ctx.shuffle(KEYS);
-    p.word = sec.deck.pop();
+    sec.word = sec.deck.pop(); p.word = null;
+    ctx.players.forEach(function (x) { ctx.priv[x.id] = x.id === g.id ? {} : { word: sec.word }; });
     p.done = {}; p.clues = null; p.guess = null; p.outcome = null; p.gain = null; p.phase = 'clue';
     sec.clues = {};
   }
   function toGuess(ctx) {
-    var p = ctx.pub, sec = ctx.secret, count = {}, w = norm(p.word);
+    var p = ctx.pub, sec = ctx.secret, count = {}, w = norm(sec.word);
     Object.keys(sec.clues).forEach(function (id) { var n = norm(sec.clues[id]); count[n] = (count[n] || 0) + 1; });
     p.clues = Object.keys(sec.clues).map(function (id) {
       var n = norm(sec.clues[id]);
@@ -65,7 +96,7 @@
   }
   function settle(ctx, outcome) {
     var p = ctx.pub;
-    p.outcome = outcome; p.gain = null;
+    p.outcome = outcome; p.gain = null; p.word = ctx.secret.word;
     if (outcome === 'right') { var a = ctx.spell.giveAny(p.board, 'team'); if (a) p.gain = { side: 'team', letter: a }; }
     else if (outcome === 'wrong') { var b = ctx.spell.giveAny(p.board, 'game'); if (b) p.gain = { side: 'game', letter: b }; }
     p.winner = ctx.spell.done(p.board, 'team') ? 'team' : ctx.spell.done(p.board, 'game') ? 'game' : null;
@@ -74,11 +105,16 @@
 
   Party.registerGame({
     id: 'great-minds', time: '15 min', kind: 'Everyone vs The Game',
-    howTo: ['One of you is the Guesser. Everyone else sees a secret word.', 'Write a one-word clue. If two people write the same clue, both get wiped out.', 'The Guesser sees whatever clues survive and gets one guess.', 'Right guesses win a letter. Wrong ones give The Game a letter. Spell COUCH PARTY first.'],
+    howTo: [
+      "One player guesses. Everyone else sees the same secret word. Do not say it aloud.",
+      "Each clue giver submits one word. Matching clues and clues that give away the secret word are removed.",
+      "The Guesser sees the surviving clues and gets one guess, or can pass.",
+      "A correct guess earns the team a letter. A wrong guess earns The Game one; a pass earns neither. The room leader can accept a close-enough answer. Spell COUCH PARTY first."
+    ],
     name: 'Great Minds',
     color: '#4fd6a8',
     versus: true,
-    tagline: 'Give a one-word clue. If two of you think alike, both clues vanish.',
+    tagline: "The obvious clue might be everyone's clue. Think alike just enough to get the word.",
     minPlayers: 3,
 
     setup: function (ctx) {
@@ -101,7 +137,7 @@
       } else if (a.type === 'guess' && p.phase === 'guess' && pid === p.guesser) {
         var gtxt = String(a.text || '').replace(/\s+/g, ' ').trim().slice(0, 30);
         if (!gtxt) return;
-        p.guess = gtxt; settle(ctx, norm(gtxt) === norm(p.word) ? 'right' : 'wrong'); ctx.commit();
+        p.guess = gtxt; settle(ctx, norm(gtxt) === norm(sec.word) ? 'right' : 'wrong'); ctx.commit();
       } else if (a.type === 'pass' && p.phase === 'guess' && pid === p.guesser) {
         settle(ctx, 'pass'); ctx.commit();
       } else if (a.type === 'fix' && p.phase === 'result' && p.outcome === 'wrong' && ctx.isBoss(pid)) {
@@ -116,7 +152,7 @@
     },
     botAct: function (ctx, pid) {
       var p = ctx.pub;
-      if (p.phase === 'clue' && p.givers.indexOf(pid) >= 0 && !p.done[pid]) return { type: 'clue', text: ctx.pick(WORDS[p.word] || ['thing']) };
+      if (p.phase === 'clue' && p.givers.indexOf(pid) >= 0 && !p.done[pid]) return { type: 'clue', text: ctx.pick(WORDS[ctx.secret.word] || ['thing']) };
     },
 
     renderHost: function (v) {
@@ -140,7 +176,7 @@
       var live = p.clues.filter(function (c) { return !c.dead; }), dead = p.clues.length - live.length;
       if (p.phase === 'guess') {
         return board + '<h1 class="po-q"><small>Round ' + p.round + '</small><span style="color:' + e(g.color) + '">' + e(g.name) + '</span>, what\u2019s the word?</h1>' +
-          '<div class="gm-clues">' + (live.length ? live.map(function (c, i) { return '<div class="gm-clue" style="--i:' + i + '">' + e(c.text) + '</div>'; }).join('') : '<p class="muted">Every clue got cancelled. Good luck.</p>') + '</div>' +
+          '<div class="gm-clues">' + (live.length ? live.map(function (c, i) { return '<div class="gm-clue" style="--i:' + i + '">' + e(c.text) + '</div>'; }).join('') : '<p class="muted">Every clue matched or gave away the word. You can guess or pass.</p>') + '</div>' +
           '<p class="gm-rule">' + (dead ? dead + ' clue' + (dead > 1 ? 's' : '') + ' cancelled. ' : '') + 'One guess on your phone, or pass for free.</p>';
       }
       var head = p.outcome === 'right' ? 'Yes. It was ' + e(p.word) + '.' : p.outcome === 'pass' ? 'Passed. It was ' + e(p.word) + '.' : 'Nope. It was ' + e(p.word) + '.';
@@ -150,7 +186,7 @@
           return '<div class="gm-clue' + (c.dead ? ' dead' : '') + '" style="--i:' + i + '">' + e(c.text) + '<small>' + e(v.player(c.by).name) + '</small></div>';
         }).join('') + '</div>' +
         '<div class="po-sum"><p>' + (p.gain ? (p.gain.side === 'team' ? '<b class="t">Team</b> wins the letter ' : '<b class="h">The Game</b> takes the letter ') + p.gain.letter : 'No letters change hands.') + '</p>' +
-        '<div class="po-actions">' + (p.outcome === 'wrong' ? '<button class="ghost" data-act=\'{"type":"fix"}\'>Close enough, count it</button>' : '') +
+        '<div class="po-actions">' + (p.outcome === 'wrong' ? '<button class="ghost" data-act=\'{"type":"fix"}\'>Accept answer</button>' : '') +
         '<button class="primary xl" data-act=\'{"type":"next"}\'>' + (p.winner ? 'See the final result' : 'Next round') + '</button></div></div>';
     },
 
@@ -165,7 +201,8 @@
         if (me === p.guesser) return '<h1>You\u2019re guessing this round.</h1><p class="muted">Don\u2019t look at anyone\u2019s phone. Clues are on the way.</p>' + board + v.fact();
         if (p.givers.indexOf(me) < 0) return '<h1>You\u2019re in next round.</h1>' + v.fact();
         if (p.done[me]) return '<h1>Clue sent.</h1><p class="muted">Hope nobody else thought of it.</p>' + board + v.fact();
-        return '<p class="eyebrow">The secret word</p><div class="gm-word">' + e(p.word) + '</div>' +
+        if (!v.priv || !v.priv.word) return '<h1>Getting the secret word…</h1>';
+        return '<p class="eyebrow">The secret word</p><div class="gm-word">' + e(v.priv.word) + '</div>' +
           '<form class="stack" data-local="clue"><label for="gm-clue">One word to help ' + e(g.name) + ' guess it</label>' +
           '<input id="gm-clue" name="text" maxlength="16" autocomplete="off" autocapitalize="none" placeholder="Your clue" required>' +
           '<button class="primary">Send clue</button></form><p class="muted">One word only. If someone else writes the same thing, both vanish.</p>';
@@ -173,13 +210,13 @@
       if (p.phase === 'guess') {
         if (me !== p.guesser) return '<h1>' + e(g.name) + ' is thinking.</h1><p class="muted">Poker faces.</p>' + board + v.fact();
         var live = p.clues.filter(function (c) { return !c.dead; });
-        return '<h1>What\u2019s the word?</h1><div class="gm-clues ph">' + (live.length ? live.map(function (c) { return '<div class="gm-clue">' + e(c.text) + '</div>'; }).join('') : '<p class="muted">Every clue got cancelled.</p>') + '</div>' +
+        return '<h1>What\u2019s the word?</h1><div class="gm-clues ph">' + (live.length ? live.map(function (c) { return '<div class="gm-clue">' + e(c.text) + '</div>'; }).join('') : '<p class="muted">No clues survived. Guess or pass.</p>') + '</div>' +
           '<form class="stack" data-local="guess"><label for="gm-guess" class="sr">Your guess</label>' +
           '<input id="gm-guess" name="text" maxlength="30" autocomplete="off" placeholder="Your one guess" required>' +
           '<button class="primary">Guess</button></form><button class="ghost" data-act=\'{"type":"pass"}\'>Pass, no penalty</button>';
       }
       return '<h1>' + (p.outcome === 'right' ? 'Got it: ' : 'It was ') + e(p.word) + '.</h1>' + board + bossNext +
-        (v.isBoss && p.outcome === 'wrong' ? '<button class="ghost" data-act=\'{"type":"fix"}\'>Close enough, count it</button>' : '') +
+        (v.isBoss && p.outcome === 'wrong' ? '<button class="ghost" data-act=\'{"type":"fix"}\'>Accept answer</button>' : '') +
         (v.isBoss ? '' : '<p class="muted">Waiting for the next round.</p>') + v.fact();
     },
     onLocal: function (v, name, arg, form) {

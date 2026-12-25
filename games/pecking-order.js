@@ -43,7 +43,37 @@
     'Trampolines', 'Coupons', 'The sound of a zipper tent', 'Oatmeal raisin cookies', 'Photo booths',
     'Being right', 'Losing at Monopoly', 'An empty inbox', 'Screaming goats', 'Sweet potato casserole',
     'Garden gnomes', 'Whistling', 'A haircut you did not ask for', 'Potlucks', 'A rooster next door',
-    'New car smell', 'Truck stop souvenirs', 'Dancing at weddings', 'Stale chips', 'The secret family recipe'
+    'New car smell', 'Truck stop souvenirs', 'Dancing at weddings', 'Stale chips', 'The secret family recipe',
+    "Being the first guest to leave",
+    "A surprise upgrade to first class",
+    "Sharing a hotel room with a snorer",
+    "Eating the last cookie without asking",
+    "An entire day with no notifications",
+    "A stranger remembering your name",
+    "A family vacation with a strict itinerary",
+    "Being recognized at the grocery store",
+    "A wedding with assigned seats",
+    "The person who calls instead of texting",
+    "A free meal at a terrible restaurant",
+    "Winning an argument two days later",
+    "A handwritten thank-you note",
+    "Getting a standing ovation from your family",
+    "A friend who arrives twenty minutes early",
+    "Matching vacation shirts",
+    "Breakfast for dinner",
+    "A completely empty Saturday",
+    "The last-minute invitation",
+    "Being the designated photographer",
+    "An unexpected visit from relatives",
+    "A surprise karaoke duet",
+    "Letting someone else pick the movie",
+    "Rewatching your favorite childhood movie",
+    "The restaurant server singing happy birthday",
+    "Finding a great book nobody has heard of",
+    "A neighbor who waves every morning",
+    "The big family group chat",
+    "A road trip with no planned stops",
+    "A cookout where everyone brings the same dish"
   ];
   var LABELS = ['Love', 'Like', 'Meh', 'Dislike', 'Loathe'];
   var STEP_MS = 2300;
@@ -92,11 +122,16 @@
 
   Party.registerGame({
     id: 'pecking-order', time: '15 min', kind: 'Everyone vs The Game',
-    howTo: ['One of you is the Ranker. Five cards appear, each with a letter on it.', 'The Ranker secretly places the cards from Love to Loathe. Everyone else places them the way they think the Ranker did.', 'Your guesses are blended into one answer for the room.', 'Each card the room gets right wins its letter. Spell COUCH PARTY before The Game does.'],
+    howTo: [
+      "One player is the Ranker. Put five cards in your own order, from Love to Loathe. Keep it secret.",
+      "Everyone else ranks the same cards the way they think the Ranker did. Lock in before comparing answers.",
+      "The game combines the guesses into one team ranking. Each exact match earns its letter.",
+      "Classic: each miss gives The Game a letter. Friendly: a miss by one spot earns neither side a letter. First side to spell COUCH PARTY wins."
+    ],
     name: 'Pecking Order',
     color: '#ffb627',
     versus: true,
-    tagline: 'One of you ranks five things from love to loathe. The rest of you guess the order.',
+    tagline: "How well do you know the person beside you? Rank five things, then try to read their mind.",
     minPlayers: 2,
     options: [{
       id: 'mode', label: 'Scoring', def: 'friendly',
@@ -218,13 +253,13 @@
       if (p.phase === 'rank') {
         if (!isRanker && !isGuesser) return '<h1>You\u2019re in next round.</h1><p class="muted">This one started before you joined.</p>' + v.fact() + addCard;
         if (p.locked[me]) {
-          return '<h1>Locked in.</h1><p class="muted">' + (isRanker ? 'No hints, no faces.' : 'Argue your case out loud while you wait.') + '</p>' + board + v.fact() + addCard;
+          return '<h1>Locked in.</h1><p class="muted">' + (isRanker ? 'Poker face. Your ranking stays secret.' : 'Argue your case out loud while you wait.') + '</p>' + board + v.fact() + addCard;
         }
         if (L.round !== p.round) { L.round = p.round; L.slots = [null, null, null, null, null]; L.sentAt = 0; }
         var placed = L.slots.filter(function (x) { return x !== null; }).length;
         var sending = L.sentAt && v.now - L.sentAt < 4000;
         var tray = [0, 1, 2, 3, 4].filter(function (i) { return L.slots.indexOf(i) < 0; });
-        return '<h1>' + (isRanker ? 'Your turn. Place these honestly.' : 'Where would ' + e(ranker.name) + ' place these?') + '</h1>' +
+        return '<h1>' + (isRanker ? 'Rank these in your own order.' : 'Where would ' + e(ranker.name) + ' place these?') + '</h1>' +
           '<div class="po-slots">' + L.slots.map(function (item, pos) {
             return '<div class="po-slot' + (item === null ? '' : ' full') + '" data-drop="' + pos + '"><span class="po-slotn"><b>' + (pos + 1) + '</b>' + LABELS[pos] + '</span>' +
               (item === null ? '' : '<div class="po-chip" data-drag="s' + pos + '" data-undo="1" data-local="unplace" data-arg="' + pos + '">' + tile(p.letters[item]) + '<span>' + e(p.items[item]) + '</span></div>') + '</div>';
@@ -236,7 +271,7 @@
           '<button class="primary" data-local="lock"' + (placed < 5 || sending ? ' disabled' : '') + '>' + (sending ? 'Sending…' : placed < 5 ? 'Place all 5 to lock in' : 'Lock it in') + '</button>';
       }
       var r = p.result, out = '';
-      if (p.phase === 'reveal') out = '<h1>Watch the TV.</h1><p class="muted">The answers are coming up one at a time.</p>' + board;
+      if (p.phase === 'reveal') out = '<h1>Watch the TV.</h1><p class="muted">See how well the room knows the Ranker, one card at a time.</p>' + board;
       else {
         if (isRanker) out = '<h1>The room read ' + r.out.filter(function (o) { return o === 'team'; }).length + ' of your 5.</h1>';
         else if (r.guesses[me]) {

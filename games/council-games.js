@@ -72,10 +72,11 @@
     Party.registerGame({
       id: W.id, time: W.time, kind: W.kind, name: W.name, color: W.color, noBots: true, tagline: W.tagline, minPlayers: 4,
       howTo: [
-        'Check your phone for your secret side. Most of you are ' + W.loyal.toLowerCase() + 's. A few of you are not.',
-        'Each round brings a crisis. Vote in private on what to do. Every choice costs something.',
-        'The ' + W.leader + ' picks two people to carry it out. ' + W.traitor + 's can secretly botch the job.',
-        'The TV shows how many of the two botched it, never who. Keep every meter above zero for ' + W.rounds + ' rounds.'
+        'Read your private role. ' + W.loyal + 's keep the operation alive; ' + W.traitor + 's want it to fail.' + (W.wild ? ' With enough players, a ' + W.wild + ' pursues a separate secret goal.' : ''),
+        'Debate each crisis and vote privately on a response. Check the resource changes before voting; tied votes favor the current leader when possible.',
+        'The ' + W.leader + ' appoints two other players. They execute the decision privately. Loyal players act faithfully; traitors may sabotage.' + (W.wild ? ' The wildcard may skim for personal gain.' : ''),
+        'The TV reveals how many appointed players acted improperly, not their identities. The leader can spend one resource to investigate one of them.',
+        'Loyal players win by keeping every resource above zero for ' + W.rounds + ' rounds. Traitors win if any resource reaches zero.' + (W.wild ? ' The wildcard wins by skimming twice.' : '')
       ],
       setup: function (ctx) {
         var p = ctx.pub, sec = ctx.secret, ids = ctx.shuffle(ctx.players.map(function (x) { return x.id; })), n = ids.length;
@@ -200,7 +201,7 @@
 
   make({
     id: 'the-kingdom', time: '25 min', kind: 'Hidden traitors', name: 'The Kingdom', color: '#c9a227', rounds: 6, start: 6, cornerCost: 2, costStat: 0, wild: true, wildGoal: 2,
-    tagline: 'The king is missing. Run the realm together while someone at the table tries to take it.',
+    tagline: 'Six seasons without a king. Keep the realm alive while conspirators maneuver for its collapse.',
     stats: ['Treasury', 'Stability', 'Army'], leader: 'Regent', roundWord: 'Season', loyal: 'Loyalist', traitor: 'Conspirator', wild: 'Usurper',
     loyalGoal: 'Keep the kingdom standing until the king returns.', traitorGoal: 'Bring the kingdom down. Botch jobs when you\u2019re appointed, and steer votes toward ruin.',
     wildGoal2: 'You don\u2019t care who wins. Quietly help yourself to the treasury twice and the throne is yours.',
@@ -214,12 +215,14 @@
       ['A wizard offers to double the gold. Probably.', ['Take the deal', [-2, 1, 0]], ['Arrest him for suspicious robes', [0, -1, -1]], ['Make him royal treasurer', [1, -1, -1]]],
       ['The king next door is \u201cjust visiting\u201d with 4,000 soldiers.', ['Throw a welcome feast', [-2, 1, 0]], ['Put every soldier on the wall', [0, -2, 1]], ['Pretend nobody is home', [0, -1, -1]]],
       ['The peasants have formed a union.', ['Meet their demands', [-2, 1, 0]], ['Send the guards to have a word', [0, -2, 0]], ['Promise everything, deliver later', [0, -1, -1]]],
-      ['The crown is missing and the coronation rehearsal is Friday.', ['Commission a new crown', [-2, 1, 0]], ['Search every house in the city', [0, -2, 0]], ['Use a very nice hat', [1, -1, -1]]]
+      ['The crown is missing and the coronation rehearsal is Friday.', ['Commission a new crown', [-2, 1, 0]], ['Search every house in the city', [0, -2, 0]], ['Use a very nice hat', [1, -1, -1]]],
+      ["The royal messenger delivered every invitation to the wrong castle.",["Send a diplomatic apology",[-1,1,-1]],["Throw a second banquet",[-2,1,0]],["Declare the invitations collectible",[1,-2,0]]],
+      ["A visiting duke insists his goose is a legitimate heir.",["Hold a public hearing",[0,1,-2]],["Pay the duke to go home",[-2,1,0]],["Give the goose a minor title",[1,-2,0]]]
     ]
   });
   make({
     id: 'the-boardroom', time: '25 min', kind: 'Hidden traitors', name: 'The Boardroom', color: '#3fd0e0', rounds: 6, start: 6, cornerCost: 2, costStat: 0, wild: true, wildGoal: 2,
-    tagline: 'Keep the company alive for six quarters. Somebody in this meeting is shorting the stock.',
+    tagline: 'Six quarters to keep the company alive. Somebody at this table is actively rooting for bankruptcy.',
     stats: ['Cash', 'Reputation', 'Morale'], leader: 'CEO', roundWord: 'Quarter', loyal: 'Executive', traitor: 'Corporate raider', wild: 'Opportunist',
     loyalGoal: 'Keep the company in business for six quarters.', traitorGoal: 'Drive the company into the ground. Botch the work when you\u2019re put in charge of it.',
     wildGoal2: 'Company up, company down, who cares. Pad your expenses twice and you win no matter what.',
@@ -233,12 +236,14 @@
       ['Someone spent $80,000 on the company retreat.', ['Go anyway, it\u2019s paid for', [-1, 0, 1]], ['Cancel and eat the deposit', [-1, 0, -1]], ['Livestream it as marketing', [0, -2, 1]]],
       ['A competitor offers to buy the company.', ['Take the meeting', [1, -1, -1]], ['Refuse loudly in the press', [0, 1, -1]], ['Counter by offering to buy them', [-2, 1, 0]]],
       ['Employees want a four-day workweek.', ['Agree', [-2, 0, 1]], ['Offer free bagels instead', [0, 0, -2]], ['Five days, but one is \u201cfocus day\u201d', [0, -1, -1]]],
-      ['Our best-selling product is being recalled. It occasionally makes goose noises.', ['Full recall', [-2, 1, 0]], ['Market the goose noises', [1, -2, 0]], ['Mandatory overtime to fix every unit', [0, 1, -2]]]
+      ['Our best-selling product is being recalled. It occasionally makes goose noises.', ['Full recall', [-2, 1, 0]], ['Market the goose noises', [1, -2, 0]], ['Mandatory overtime to fix every unit', [0, 1, -2]]],
+      ["The new office coffee machine has booked itself a vacation.",["Replace the machine",[-2,0,1]],["Introduce a bring-your-own-coffee policy",[1,0,-2]],["Make the malfunction a marketing campaign",[0,-1,1]]],
+      ["The annual company awards have accidentally been sent to a competitor.",["Order replacement trophies",[-2,0,1]],["Invite the competitor to share the stage",[0,1,-2]],["Declare the mailroom employee a visionary",[1,-2,0]]]
     ]
   });
   make({
     id: 'the-colony', time: '25 min', kind: 'Hidden traitors', name: 'The Colony', color: '#ff7a45', rounds: 6, start: 6, cornerCost: 2, costStat: 2, wild: false, wildGoal: 99,
-    tagline: 'Keep a Mars colony breathing until rescue. Something among you would prefer you didn\u2019t.',
+    tagline: 'Keep the colony breathing until rescue arrives. The alien agents have other plans.',
     stats: ['Oxygen', 'Food', 'Energy', 'Structure'], leader: 'Commander', roundWord: 'Sol', loyal: 'Colonist', traitor: 'Alien agent', wild: '',
     loyalGoal: 'Keep the colony alive until the rescue ship arrives.', traitorGoal: 'Make this place unlivable. Sabotage the work when you\u2019re sent to do it.', wildGoal2: '',
     rightLabel: 'Do the job right', cornerLabel: 'Sabotage it', skimLabel: '',
@@ -251,7 +256,9 @@
       ['The water recycler is making a noise like a dying goose.', ['Shut it down for repairs', [-1, -1, 0, 1]], ['Keep running it and pray', [0, 0, 0, -2]], ['Reroute power to the backup', [0, 0, -2, 0]]],
       ['Morale is low. Someone suggests using the reactor to make popcorn.', ['Movie night, popcorn and all', [0, -1, -1, 0]], ['Absolutely not', [-1, 0, 0, -1]], ['Double shifts will cheer everyone up', [-1, -1, 1, 0]]],
       ['A crack is spreading across the main dome.', ['Patch it with everything we have', [0, 0, -1, 1]], ['Move everyone to the small dome', [-2, 0, 0, 0]], ['Paint over it', [0, 0, 0, -2]]],
-      ['The rescue ship asks you to build a landing beacon.', ['Pull power from life support', [-2, 0, -1, 1]], ['Use the greenhouse lamps', [0, -2, 0, 1]], ['Build it by hand over two days', [0, -1, 0, -1]]]
+      ['The rescue ship asks you to build a landing beacon.', ['Pull power from life support', [-2, 0, -1, 1]], ['Use the greenhouse lamps', [0, -2, 0, 1]], ['Build it by hand over two days', [0, -1, 0, -1]]],
+      ["A maintenance robot has mistaken the greenhouse for its personal art studio.",["Reprogram the robot",[-1,0,1,-1]],["Recover the crops",[0,1,-2,0]],["Quarantine the greenhouse",[1,-2,-1,0]]],
+      ["The habitat\u2019s automatic doors now respond only to compliments.",["Repair the sensors",[0,0,-2,1]],["Move essential work to one wing",[-2,0,0,1]],["Install manual doors on key rooms",[0,-1,-1,1]]]
     ]
   });
 })();

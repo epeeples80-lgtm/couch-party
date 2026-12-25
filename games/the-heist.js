@@ -11,8 +11,8 @@
   // Tune after playtesting: vault sizes are per player, twists run in this order.
   var VAULTS = [
     { per: 20, twist: 'plain', title: 'The warm-up job', rule: 'No tricks. Just don\u2019t get greedy.' },
-    { per: 25, twist: 'humble', title: 'The honor system', rule: 'If the split works, whoever asked for the least gets a $15,000 bonus.' },
-    { per: 30, twist: 'anon', title: 'The masked job', rule: 'Demands are revealed without names. Nobody will ever know it was you.' },
+    { per: 25, twist: 'humble', title: 'The honor system', rule: 'If the split works, the single smallest claimant gets a $15,000 bonus. Ties earn no bonus.' },
+    { per: 30, twist: 'anon', title: 'The masked job', rule: 'Demands are revealed without names. The reveal hides names, but players may try to work out who took what from the scores.' },
     { per: 15, twist: 'tight', title: 'The slim pickings', rule: 'Small vault. If the split works, everyone who took a share gets it doubled.' },
     { per: 50, twist: 'plain', title: 'The big one', rule: 'Biggest vault of the night. Last chance to catch up.' }
   ];
@@ -44,13 +44,13 @@
     id: 'the-heist', time: '15 min', kind: 'Bluffing and greed',
     name: 'The Heist',
     color: '#ffd97a',
-    tagline: 'Split the loot. Ask for too much between you and everybody leaves with nothing.',
+    tagline: "The vault is open. The plan is perfect. The only thing you forgot to account for was your friends.",
     minPlayers: 3,
     howTo: [
-      'The TV shows what\u2019s in the vault. Talk it over. Make deals. Lie if you like.',
-      'Everyone secretly enters the share they\u2019re taking.',
-      'If the shares add up to more than the vault, the alarm trips and nobody gets paid.',
-      'Five vaults, each with its own twist. Most money at the end wins.'
+      "Read the vault total and this job's special rule. Negotiate aloud. You can make promises you have no intention of keeping.",
+      "Choose your share of the cash on your phone and lock it in. Nobody sees your demand yet.",
+      "If the combined demands exceed the vault, everyone earns $0 for that job. Otherwise you keep your requested share (plus any job bonuses).",
+      "Play five jobs with different twists. Whoever has the largest stash at the end wins."
     ],
 
     setup: function (ctx) {
@@ -117,7 +117,7 @@
           '<button class="primary" data-local="lock">Lock in my share</button>' + bank;
       }
       var r = p.reveal, g = r.gains[me];
-      return '<h1>' + (r.ok ? 'You got ' + money(g || 0) + '.' : 'Greed wins. You got nothing.') + '</h1>' + bank +
+      return '<h1>' + (r.ok ? 'You got ' + money(g || 0) + '.' : 'The alarm tripped. This job paid $0.') + '</h1>' + bank +
         (v.isBoss ? '<button class="primary" data-act=\'{"type":"next"}\'>' + (p.round >= p.rounds ? 'Final count' : 'Next vault') + '</button>' : '') + v.fact();
     },
     mount: function (root, v) {

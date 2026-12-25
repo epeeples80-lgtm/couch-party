@@ -14,7 +14,7 @@
   var STAGES = [
     { id: 'brief', title: 'Read your notes', line: 'Everyone check your phone. You have a role and a secret. Stay in character.' },
     { id: 'opening', title: 'Opening arguments', line: 'Prosecution first, then the defense. Thirty seconds each. Be dramatic.' },
-    { id: 'witness', title: 'Witnesses', line: 'Judge, call each witness. Both lawyers get to ask questions. The defendant can be called too.' },
+    { id: 'witness', title: 'Witnesses', line: 'Judge, call any witnesses or the defendant. Let both lawyers question them.' },
     { id: 'closing', title: 'Closing arguments', line: 'Last word from each lawyer. Defense goes last.' }
   ];
   var CASES = [
@@ -48,7 +48,10 @@
       evidence: ['The defendant called a rib a \u201cmeat handle.\u201d', 'A judging sheet that just says \u201cgood\u201d eleven times.', 'The defendant\u2019s apron still had the price tag on it.', 'A blue ribbon awarded to a store-bought potato salad.'],
       defendant: 'You have never smoked anything in your life. You just wanted free brisket. It was worth it.', prosecutor: 'The real judge was stuck in traffic. The defendant took his name tag.',
       defense: 'Your client has eaten a great deal of barbecue. Argue that this is expertise.',
-      witnesses: ['You won the blue ribbon with store-bought potato salad and you would like this trial to end quickly.', 'You spent fourteen hours on a brisket and got a \u201cgood.\u201d You want justice.'] }
+      witnesses: ['You won the blue ribbon with store-bought potato salad and you would like this trial to end quickly.', 'You spent fourteen hours on a brisket and got a \u201cgood.\u201d You want justice.'] },
+    {"title":"The Great Leftover Heist","charge":"The defendant ate the one container labeled DO NOT TOUCH and then put the empty container back in the refrigerator.","evidence":["A container with the label peeled halfway off.","A photograph of the defendant holding a suspiciously familiar fork.","A receipt for replacement takeout, purchased after midnight.","A family group chat asking who finished the leftovers."],"defendant":"You ate them. The label was in all caps, which you interpreted as a challenge. You did replace the food, technically.","prosecutor":"Your leftovers were missing, but the replacement meal was much better. Try not to mention that.","defense":"Argue that an empty container in the refrigerator is a sincere invitation to start fresh.","witnesses":["You saw the defendant open the refrigerator. You were also eating someone else\u2019s dessert at the time.","The replacement food was yours. You are now on the wrong side of two separate leftover disputes."]},
+    {"title":"The Unauthorized Family Photographer","charge":"The defendant knowingly posted the only family photo in which everybody else had their eyes closed.","evidence":["Forty-seven nearly identical photos.","A zoomed-in image showing the defendant smiling perfectly.","A message from a cousin that reads PLEASE DELETE THAT.","The defendant\u2019s claim that the lighting was excellent."],"defendant":"You selected the photo because it was the only one where you looked good. You thought the others looked spontaneous.","prosecutor":"You were mid-sneeze. You have been saving screenshots for the trial.","defense":"Focus on the artistic merits of spontaneity. Never admit that the previous photo was better.","witnesses":["You took the photo and told everyone to hold still. Nobody did.","You commented \u201cbeautiful family\u201d before looking closely. You stand by your comment."]},
+    {"title":"The Case of the Suspicious Casserole","charge":"The defendant won the neighborhood potluck with a casserole purchased from the grocery store deli.","evidence":["An oddly rectangular casserole dish.","A price sticker stuck to the serving spoon.","The defendant\u2019s recipe card, which lists only \u201cheat.\u201d","A witness who heard the deli clerk say \u201cgood luck at the potluck.\u201d"],"defendant":"You transferred it into your own dish. In your opinion, presentation is a culinary skill.","prosecutor":"Your entry came in second, and you have not recovered emotionally.","defense":"Argue there was no rule that the cooking had to happen at home.","witnesses":["You work at the deli. You recognize the casserole but refuse to reveal your secret ingredient.","You voted for the casserole twice using two different names. Keep that part quiet."]}
   ];
 
   function assign(ctx) {
@@ -92,13 +95,13 @@
 
   Party.registerGame({
     id: 'courtroom', time: '15 min a case', kind: 'Improv', name: 'Courtroom', color: '#e0a15e', noBots: true, minPlayers: 4,
-    tagline: 'A very silly trial. Lawyers, witnesses, a judge, and one of you in the hot seat.',
+    tagline: "A ridiculous crime. Questionable evidence. The finest legal minds this living room has ever produced.",
     options: [{ id: 'cases', label: 'Cases', def: '2', choices: [{ v: '1', label: '1' }, { v: '2', label: '2' }, { v: '3', label: '3' }] }],
     howTo: [
-      'Your phone gives you a role and a private note. Don\u2019t show anyone.',
-      'The Judge runs the trial from their phone: openings, witnesses, evidence, closings.',
-      'Lawyers have an OBJECTION button. Use it. The Judge rules however they feel.',
-      'The Judge, witnesses and jurors vote on the verdict. Then everyone votes for the best performance.'
+      "Your phone assigns a role and a confidential note. At minimum: Defendant, Prosecutor, Defense and Judge.",
+      "The Judge runs the trial: openings, witness questions, evidence and closing arguments. Improvise within your secret instructions.",
+      "Lawyers can object; the Judge rules. If there are no separate witnesses, question the defendant.",
+      "The Judge, witnesses and jurors vote guilty or not guilty. A tie means not guilty. Winning lawyers (and an acquitted defendant) earn 2 points; the Judge earns 1; best performer earns 2. Vote for someone else."
     ],
     setup: function (ctx) {
       var p = ctx.pub;
@@ -135,7 +138,7 @@
     renderHost: function (v) {
       var p = v.pub, e = v.esc;
       if (p.phase === 'over') {
-        return v.confetti() + '<div class="po-over won"><p class="eyebrow">Court is adjourned</p><h1>Justice was attempted.</h1>' + v.rank(p.scores, function (n) { return n + ' pts'; }) +
+        return v.confetti() + '<div class="po-over won"><p class="eyebrow">Court is adjourned</p><h1>The court rests. Nobody rests easy.</h1>' + v.rank(p.scores, function (n) { return n + ' pts'; }) +
           '<div class="po-actions"><button class="primary xl" data-act=\'{"type":"again"}\'>New docket</button><button class="ghost" data-sys=\'{"sys":"lobby"}\'>Pick another game</button></div></div>';
       }
       var cast = '<div class="ct-cast">' + p.order.map(function (id) { return '<span>' + v.chip(v.player(id)) + '<small>' + p.roles[id] + '</small></span>'; }).join('') + '</div>';

@@ -82,7 +82,9 @@
         text: 'The tow truck calls back. It will be closer to eight hours.',
         mods: { 'Gallon of water': [1, 0, 0, 'Eight hours in that heat. The water was the smartest thing you carried.'], 'Folding chairs': [1, 0, 1, 'With eight hours to kill, the chairs became prime real estate.'], 'Cooler of snacks': [0, -1, 0, 'The snacks ran out at hour five. Things got tense.'] }
       }
-    }
+    },
+    {"title":"The overnight airport terminal","carry":3,"cost":[1,2,2],"intro":"Your entire group is stuck in a fictional airport overnight. The last kiosk closes in five minutes. You have room in your cart for three things.","items":[["Giant pretzel box",0,2,1,"The pretzels vanished before the departures board updated.","The pretzel kiosk manager packed all the leftovers into one box."],["Travel pillows",2,0,0,"Necks felt slightly less betrayed in the morning.","The terminal\u2019s benches have aggressive armrests."],["Phone charger bundle",0,1,2,"The room maintained a civilized level of battery life.","Only one wall outlet is working near your gate."],["Airport trivia book",0,0,2,"Your gate held a very competitive trivia competition.","The book is mostly pictures of old airplanes."],["Luggage cart",1,0,1,"The cart became the group\u2019s official movable couch.","The terminal is much larger than the little map suggests."],["Reusable water bottles",2,1,0,"The group stayed comfortable without buying ten-dollar bottles.","The fountains near the gate still work."],["Mystery gift-shop souvenir",0,-1,1,"You purchased a snow globe featuring an airport. Nobody knows why.","The cashier says the souvenir contains a surprise."]],"twist":{"text":"The airline changes the departure gate to the far end of the terminal just before dawn.","mods":{"Luggage cart":[1,0,1,"The cart carried the mountain of bags to the new gate."],"Phone charger bundle":[0,0,1,"Everyone got the notification before the gate changed."],"Mystery gift-shop souvenir":[0,-1,-1,"Your souvenirs rolled loose when you hurried to the gate."]}}},
+    {"title":"The convention of 400 cousins","carry":3,"cost":[1,2,2],"intro":"An imaginary family reunion booked the wrong ballroom. You have one hour until everyone arrives, a supply closet, and three slots on the trolley.","items":[["Stacking chairs",1,0,1,"For once, nobody had to sit at the kids\u2019 table.","The room currently has exactly five chairs."],["Giant snack crate",0,3,1,"The snacks bought you time with the hungriest relatives.","The caterer has called twice, which is never a good sign."],["Blank name tags",0,0,2,"Two cousins finally learned they were cousins.","Half the guests have never met the other half."],["Roll of duct tape",1,1,0,"The directional signs stopped falling off the walls.","Nobody knows where the restrooms are."],["Extra tablecloths",0,1,1,"The previously mysterious chairs and tables now looked intentional.","The tables have seen some things."],["Digital photo frame",0,0,2,"The baby pictures ended three old family arguments.","Someone uploaded every Christmas photo since 2004."],["Megaphone",0,0,1,"The schedule was announced loudly and mostly ignored.","The family historian has a 97-slide presentation."]],"twist":{"text":"The caterer delivers to the ballroom next door. The family thinks lunch has been canceled.","mods":{"Giant snack crate":[0,1,1,"Emergency snacks prevented the reunion from becoming a negotiation."],"Roll of duct tape":[0,1,0,"The new signs rerouted the delivery."],"Megaphone":[0,0,-1,"Three different relatives grabbed the megaphone at once."]}}}
   ];
   var STATS = ['health', 'supplies', 'morale'];
 
@@ -124,13 +126,13 @@
     id: 'survival-committee', time: '15 min', kind: 'Co-op',
     name: 'Survival Committee',
     color: '#b7e04a',
-    tagline: 'A ridiculous emergency, too much stuff, and a vote. Argue about what to bring.',
+    tagline: "Disaster has struck. Unfortunately, the people in charge are all sitting on this couch.",
     minPlayers: 2,
     howTo: [
-      'The TV describes the mess you\u2019re in and what you could bring. You can\u2019t bring all of it.',
-      'Your phone shows a rumor only you have heard. Share it, or don\u2019t.',
-      'Argue out loud, then vote in private. The items with the most votes come along.',
-      'A twist hits, and the story tells you how it went. Get through three emergencies without Health, Supplies or Morale hitting zero.'
+      "The TV gives you a fictional emergency, an inventory and a limit on how many things the group can take.",
+      "Your phone gives you a private rumor. Compare notes aloud; decide which information seems useful.",
+      "Vote on the items you want. The most popular items go with the group; tied items may be chosen at random.",
+      "A surprise changes the outcome. Survive three emergencies while keeping Health, Supplies and Morale above zero."
     ],
 
     setup: function (ctx) {
@@ -164,7 +166,7 @@
       var p = v.pub, e = v.esc;
       if (p.phase === 'over') {
         var won = p.outcome === 'won';
-        return (won ? v.confetti() : '') + '<div class="po-over ' + (won ? 'won' : 'lost') + '"><p class="eyebrow">Committee adjourned</p><h1>' + (won ? 'Everybody made it home.' : 'The committee has been dissolved.') + '</h1>' +
+        return (won ? v.confetti() : '') + '<div class="po-over ' + (won ? 'won' : 'lost') + '"><p class="eyebrow">Committee adjourned</p><h1>' + (won ? 'Everybody made it home.' : 'The committee is not getting a second term.') + '</h1>' +
           '<p class="po-sub">' + (won ? 'Somehow. Two championship points each.' : 'Nobody is putting you in charge again.') + '</p>' + bars(p.stats) +
           '<div class="po-actions"><button class="primary xl" data-act=\'{"type":"again"}\'>Try again</button><button class="ghost" data-sys=\'{"sys":"lobby"}\'>Pick another game</button></div></div>';
       }
@@ -197,7 +199,7 @@
             return '<button class="sv-pick' + (on ? ' on' : '') + '" data-local="tog" data-arg="' + i + '">' + (on ? '\u2713 ' : '') + e(n) + '</button>';
           }).join('') + '</div><button class="primary" data-local="cast"' + (L.sel.length === p.carry ? '' : ' disabled') + '>' + (L.sel.length === p.carry ? 'Cast my vote' : 'Pick ' + (p.carry - L.sel.length) + ' more') + '</button>';
       }
-      return '<h1>' + (p.result.dead.length ? 'That went badly.' : 'You made it through.') + '</h1>' + bars(p.stats, p.result.delta) +
+      return '<h1>' + (p.result.dead.length ? 'The committee has some explaining to do.' : 'You made it through.') + '</h1>' + bars(p.stats, p.result.delta) +
         (v.isBoss ? '<button class="primary" data-act=\'{"type":"next"}\'>' + (p.outcome ? 'See how it ended' : 'Next emergency') + '</button>' : '<p class="muted">The story is on the TV.</p>') + v.fact();
     },
     onLocal: function (v, name, arg) {

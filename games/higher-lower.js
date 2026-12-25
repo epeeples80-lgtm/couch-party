@@ -13,7 +13,7 @@
     ['How many minutes are in one week?', 10080, 'minutes', '60 minutes, 24 hours, 7 days.'],
     ['How many seconds are in one day?', 86400, 'seconds', '60 times 60 times 24.'],
     ['How many hours are in a regular year?', 8760, 'hours', '365 days times 24.'],
-    ['How many bones are in the adult human body?', 206, 'bones', 'Babies start with around 300. They fuse.'],
+    ['How many bones are in a typical adult human skeleton?', 206, 'bones', 'Babies start with around 300. They fuse.'],
     ['How many keys are on a standard piano?', 88, 'keys', '52 white and 36 black.'],
     ['How many feet are in a mile?', 5280, 'feet', 'Blame the furlong.'],
     ['How many people signed the Declaration of Independence?', 56, 'signers', 'John Hancock just signed biggest.'],
@@ -36,7 +36,7 @@
     ['How long is a marathon, in yards past 26 miles?', 385, 'yards', '26 miles, 385 yards. Thank the 1908 London Olympics.'],
     ['How many floors does the Empire State Building have?', 102, 'floors', 'Built in just over a year.'],
     ['How tall is Denali, in feet?', 20310, 'feet', 'The tallest peak in North America.'],
-    ['How many fluid ounces are in a gallon?', 128, 'ounces', 'Four quarts of 32.'],
+    ['How many U.S. fluid ounces are in a U.S. gallon?', 128, 'ounces', 'Four quarts of 32.'],
     ['How many acres are in a square mile?', 640, 'acres', 'A quarter section is 160.'],
     ['How many pounds are in a U.S. ton?', 2000, 'pounds', 'The British ton is 2,240, naturally.'],
     ['How many yards long is a football field, end zones included?', 120, 'yards', '100 of play plus two 10-yard end zones.'],
@@ -57,7 +57,29 @@
     ['How many colored squares are on a Rubik\u2019s Cube?', 54, 'squares', 'Nine on each of six faces.'],
     ['How many tablespoons are in a cup?', 16, 'tablespoons', 'And three teaspoons to the tablespoon.'],
     ['How many cards are in a deck, jokers left out?', 52, 'cards', 'One for every week of the year.'],
-    ['How many stripes and stars are on the U.S. flag, added together?', 63, 'total', '13 stripes, 50 stars.']
+    ['How many stripes and stars are on the U.S. flag, added together?', 63, 'total', '13 stripes, 50 stars.'],
+    ["You spend one million seconds waiting. About how many whole days is that (rounded to nearest day)?",12,"days","1,000,000 \u00f7 86,400 = about 11.57 days."],
+    ["A group of 12 guests each shakes hands with every other guest once. How many handshakes?",66,"handshakes","12 \u00d7 11 \u00f7 2 = 66 unique pairs."],
+    ["A movie marathon lasts 9 films, each 110 minutes. How many minutes altogether?",990,"minutes","9 \u00d7 110 = 990. That is 16.5 hours."],
+    ["A bucket holds 250 pennies. How many pennies fill 18 identical buckets?",4500,"pennies","250 \u00d7 18 = 4,500 pennies, or $45."],
+    ["A person takes 8,000 steps every day for 30 days. How many steps?",240000,"steps","8,000 \u00d7 30 = 240,000."],
+    ["A family has eight people. Each sends a separate photo to each of the others. How many photo messages?",56,"messages","8 \u00d7 7 = 56 directed messages."],
+    ["How many ways can 5 different people line up for a picture?",120,"orders","5 \u00d7 4 \u00d7 3 \u00d7 2 \u00d7 1 = 120."],
+    ["A clock chimes the hour every hour: one chime at one, two at two, and so on. How many chimes over 12 hours?",78,"chimes","1 + 2 + ... + 12 = 78."],
+    ["If a game gives you 1 point on day one and doubles that daily, how many points do you get on day 10 alone?",512,"points","2 to the ninth power is 512."],
+    ["How many minutes does a timer count in a full 31-day month?",44640,"minutes","31 \u00d7 24 \u00d7 60 = 44,640."],
+    ["A 90-minute movie plays at 1.5\u00d7 speed. How many minutes does it take?",60,"minutes","90 \u00f7 1.5 = 60."],
+    ["How many attempts are possible with a four-digit lock using 0\u20139, with repeated digits allowed?",10000,"codes","10 \u00d7 10 \u00d7 10 \u00d7 10, including 0000."],
+    ["A pizza party has 17 guests and 3 slices per guest. How many slices are needed?",51,"slices","17 \u00d7 3 = 51."],
+    ["A savings jar receives $1 on the first day, $2 on the second, and so on through day 30. How many dollars are in it?",465,"dollars","30 \u00d7 31 \u00f7 2 = 465."],
+    ["Six soccer teams all play one game against each other. How many games in total?",15,"games","6 \u00d7 5 \u00f7 2 = 15."],
+    ["About how many Earth days does Venus take to rotate once?",243,"days","Venus rotates once in about 243 Earth days. That is longer than its year. Source: NASA."],
+    ["About how many Earth days does Venus take to orbit the Sun?",225,"days","One Venus year takes about 225 Earth days. Source: NASA."],
+    ["About how many feet tall is California\u2019s General Sherman giant sequoia (rounded to the nearest foot)?",275,"feet","The National Park Service lists its height as 274.9 feet."],
+    ["About how many feet around is the General Sherman tree at ground level (rounded to the nearest foot)?",103,"feet","The National Park Service measures its ground-level circumference at 102.6 feet."],
+    ["About what percentage of Earth\u2019s surface is ocean?",71,"percent","The global ocean covers about 71 percent of Earth\u2019s surface. Source: NOAA."],
+    ["According to NOAA, about how many feet deep is the ocean on average?",12080,"feet","NOAA estimates the average depth at 12,080 feet."],
+    ["About how many feet below sea level is Challenger Deep, the deepest known part of the ocean?",35876,"feet","NOAA estimates Challenger Deep at about 35,876 feet."]
   ].filter(function (q) { return q[4] !== 'skip'; });
   var ROUNDS = 7;
 
@@ -72,6 +94,7 @@
       e = Math.round(e / mag) * mag;
       if (e === a) e = a + (f > 1 ? 1 : -1) * Math.max(1, mag);
       if (e < 0) e = 0;
+      if (q[2] === 'percent' && e > 95) e = 95;
     }
     return e;
   }
@@ -107,13 +130,13 @@
     id: 'higher-lower', time: '10 min', kind: 'Every player for themselves',
     name: 'Higher or Lower',
     color: '#ff6b5e',
-    tagline: 'We guess a number. You say whether the truth is higher or lower. Go Bold if you dare.',
+    tagline: "You don't need to know the answer. You just need to know which way the game got it wrong.",
     minPlayers: 2,
     howTo: [
-      'A question comes up with our estimate. Our estimate is always wrong.',
-      'On your phone, call it Higher or Lower. Nobody sees your pick.',
-      'Play it Safe for 1 point, or go Bold for 2. A wrong Bold costs you a point.',
-      'The last round has no estimate. Type your own number. Closest takes 3.'
+      "The TV shows a numerical question and an estimate that is guaranteed to be wrong.",
+      "On your phone, choose whether the real answer is Higher or Lower. Your pick stays private.",
+      "Play Safe: 1 point if right, 0 if wrong. Go Bold: 2 if right, lose 1 if wrong.",
+      "After seven Higher or Lower questions, enter your own estimate. Closest earns 3 points, runner-up 1. Highest total wins."
     ],
 
     setup: function (ctx) {
@@ -155,7 +178,7 @@
     renderHost: function (v) {
       var p = v.pub, e = v.esc, q = p.q, num = function (n) { return q.year ? String(n) : fmt(n); };
       if (p.phase === 'over') {
-        return v.confetti() + '<div class="po-over won"><p class="eyebrow">Final scores</p><h1>Somebody paid attention in school.</h1>' + v.rank(p.scores, function (n) { return n + ' pts'; }) +
+        return v.confetti() + '<div class="po-over won"><p class="eyebrow">Final scores</p><h1>Wild guesses. Surprisingly good results.</h1>' + v.rank(p.scores, function (n) { return n + ' pts'; }) +
           '<div class="po-actions"><button class="primary xl" data-act=\'{"type":"again"}\'>Play again</button><button class="ghost" data-sys=\'{"sys":"lobby"}\'>Pick another game</button></div></div>';
       }
       var who = '<div class="po-status">' + v.players.filter(function (pl) { return p.scores[pl.id] != null; }).map(function (pl) {

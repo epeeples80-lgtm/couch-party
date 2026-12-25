@@ -20,7 +20,37 @@
     'A tornado of socks', 'A bee wearing boots', 'A sleepy lighthouse', 'A frog on a porch swing', 'A snowball fight with cats',
     'A hot dog eating contest', 'A moose on a trampoline', 'A campfire gone wrong', 'A wizard doing laundry', 'A goat on a roof',
     'A kite stuck on a power line', 'A raccoon in a trash can', 'A mailman chased by a goose', 'A pumpkin with legs', 'A rooster alarm clock',
-    'A knight afraid of a mouse', 'A dog walking a person', 'A turtle winning a race', 'A pie cooling on a windowsill', 'A parade of ducks'
+    'A knight afraid of a mouse', 'A dog walking a person', 'A turtle winning a race', 'A pie cooling on a windowsill', 'A parade of ducks',
+    "A librarian wrestling an octopus",
+    "A marching band trapped in an elevator",
+    "A penguin running a lemonade stand",
+    "A family portrait interrupted by a goat",
+    "A detective examining a missing slice of cake",
+    "A squirrel receiving a speeding ticket",
+    "A ballerina on a pogo stick",
+    "A vampire at a tanning salon",
+    "A rooster giving a weather forecast",
+    "A wedding officiated by a chicken",
+    "A hamster driving a tractor",
+    "A pirate returning overdue library books",
+    "A giraffe at the airport security scanner",
+    "A raccoon hosting a cooking show",
+    "An astronaut trying to eat soup",
+    "A frog winning a dance competition",
+    "A dog judging a talent show",
+    "A grandmother racing a shopping cart",
+    "A medieval knight at a drive-thru",
+    "A toddler commanding a pirate ship",
+    "A moose getting a passport photo",
+    "A shark wearing floaties",
+    "A robot trying on shoes",
+    "A goose stealing a birthday cake",
+    "A snowman competing in a spelling bee",
+    "A cat running for mayor",
+    "A dinosaur taking a bubble bath",
+    "A bear throwing a surprise party",
+    "A scientist testing a giant sandwich",
+    "A cow delivering the evening news"
   ];
   var BOT_GUESSES = ['A sad potato', 'Spaghetti in a windstorm', 'My last haircut', 'A map of nowhere', 'An angry cloud',
     'A worm at a disco', 'Modern art, probably', 'A tangled garden hose', 'A ghost with a hat', 'Two snakes arguing'];
@@ -82,10 +112,15 @@
 
   Party.registerGame({
     id: 'sketchy-telephone', time: '15 min', kind: 'No score, just chaos',
-    howTo: ['Everyone gets a secret prompt and draws it on their phone.', 'Your drawing goes to the next person, who writes what they think it is.', 'That guess goes to someone else to draw. And so on.', 'At the end the TV walks through each chain so you can watch it fall apart.'],
+    howTo: [
+      "Everyone gets a different secret prompt. Draw yours on your phone without using words.",
+      "Pass your drawing along. The next player writes what they think it depicts.",
+      "Someone else draws that new description. Keep going without explaining your work.",
+      "Watch every chain unfold on the TV. There are no points; the funniest misunderstanding is the real reward."
+    ],
     name: 'Sketchy Telephone',
     color: '#f58cd0',
-    tagline: 'Draw it, pass it, guess it, draw the guess. Watch the idea fall apart.',
+    tagline: "Your masterpiece becomes someone else's misunderstanding. See where it ends up.",
     minPlayers: 3,
 
     setup: function (ctx) {
@@ -125,7 +160,7 @@
     renderHost: function (v) {
       var p = v.pub, e = v.esc;
       if (p.phase === 'over') {
-        return '<div class="po-over won"><p class="eyebrow">That\u2019s all of them</p><h1>Nobody wins. Everybody wins.</h1>' +
+        return '<div class="po-over won"><p class="eyebrow">That\u2019s all of them</p><h1>The original prompts did not stand a chance.</h1>' +
           '<div class="po-actions"><button class="primary xl" data-act=\'{"type":"again"}\'>Play again</button>' +
           '<button class="ghost" data-sys=\'{"sys":"lobby"}\'>Pick another game</button></div></div>';
       }
@@ -157,7 +192,7 @@
         return '<h1>Watch the TV.</h1>' + (v.isBoss ? '<button class="primary" data-act=\'{"type":"next"}\'>Next</button>' : '<p class="muted">The chains are being revealed.</p>') + v.fact();
       }
       if (!t) return '<h1>You\u2019re in next game.</h1><p class="muted">This one started before you joined.</p>' + v.fact();
-      if (p.done[me]) return '<h1>Passed along.</h1><p class="muted">Waiting for the slow artists.</p>' + v.fact();
+      if (p.done[me]) return '<h1>Passed along.</h1><p class="muted">The other masterpieces are still in progress.</p>' + v.fact();
       if (L.step !== p.step) { L.step = p.step; L.strokes = []; }
       if (t.kind === 'draw') {
         return '<p class="eyebrow">Draw this</p><h1 class="sk-prompt">' + e(t.text) + '</h1>' +

@@ -27,7 +27,10 @@
         ['The bus driver is tired of being late', 'The bus driver retired in June. The new one is early.'], ['It\u2019s just a broken gear', 'The clock was serviced last month. The gears are perfect.'], ['The mayor wants shorter meetings', 'Town meetings have been running longer than ever.']] },
     { title: 'All the garden gnomes in town have been turned to face one house.', places: ['Garden center', 'The house in question', 'Police station', 'Coffee shop'],
       who: [['The garden center is running a stunt', 'The garden center owner had three of her own gnomes turned.'], ['The people in that house did it for attention', 'That house has been empty since March.'],
-        ['The police chief is pranking the rookies', 'The chief was at a conference in Macon.'], ['The coffee shop regulars got bored', 'The regulars haven\u2019t left their table since 2019.'], ['The gnomes are from a film crew', 'No film permit has been filed in this county, ever.']] }
+        ['The police chief is pranking the rookies', 'The chief was at a conference in Macon.'], ['The coffee shop regulars got bored', 'The regulars haven\u2019t left their table since 2019.'], ['The gnomes are from a film crew', 'No film permit has been filed in this county, ever.']] },
+    {"title":"Every diner booth has been reserved for a different imaginary celebrity.","places":["Diner","Print shop","Tourist office","Community theater"],"who":[["The diner manager planned a stunt","The manager was visiting family and the bookings appeared after closing."],["The print shop owner was testing a new machine","The shop\u2019s new printer can only produce blank labels."],["The theater troupe is rehearsing","The theater is dark until next month."],["The tourist office scheduled a promotion","The office\u2019s entire budget was spent on leaflets."],["A customer made a reservation prank","The customer\u2019s phone was at the repair shop all evening."]]},
+    {"title":"The town fountain is filled with numbered rubber ducks.","places":["The fountain","Toy shop","School","Park office"],"who":[["A teacher is running a math lesson","The class studied fractions indoors and never left school."],["The toy shop is clearing inventory","Its supplier delivered wooden trains rather than ducks."],["The parks department is labeling wildlife","The park office has been closed for renovations."],["The swim team is celebrating","They were competing in another county all weekend."],["The mayor launched a new mascot","The mascot proposal features a squirrel, not a duck."]]},
+    {"title":"A mysterious bell rings every time someone opens the grocery store door.","places":["Grocery store","Repair shop","Radio station","Town hall"],"who":[["The grocer installed a new doorbell","The installation crew is booked for next Wednesday."],["A repair technician left behind an alarm","The technician only serviced the freezer."],["A radio producer is recording a contest","The radio station broadcast a baseball game all day."],["The town council commissioned it","No purchase or vote appears in the council minutes."],["A customer brought a novelty bell","The customer checked their bell into the lost-and-found before the noise began."]]}
   ];
 
   function deal(ctx) {
@@ -60,12 +63,12 @@
 
   Party.registerGame({
     id: 'the-town', time: '20 min', kind: 'Mystery', name: 'The Town', color: '#8fe3b0', noBots: true, minPlayers: 4,
-    tagline: 'Strange things keep happening in town. Split up, look for clues, and work out which of you is behind it.',
+    tagline: "Something strange is happening in town. Find the explanation before the person quietly destroying your evidence gets away with it.",
     howTo: [
-      'Each incident has five possible explanations and four places to look for clues.',
-      'Pick a place on your phone. Spread out. Each clue rules one explanation out.',
-      'One of you is the troublemaker. Wherever they go, the clue is destroyed, and anyone else who went there finds nothing.',
-      'Compare notes out loud, then vote on what happened. After three incidents, vote on who the troublemaker is.'
+      "Each incident has five possible explanations and four locations. Pick one location to investigate; spread out.",
+      "Clues eliminate explanations. One hidden Troublemaker destroys the clue at their location, including for anyone else who went there.",
+      "Compare findings aloud, then vote privately for the explanation that remains most convincing. Tied votes do not solve the incident.",
+      "Solve at least two of three incidents AND identify the Troublemaker in the final vote. Otherwise the Troublemaker wins."
     ],
     setup: function (ctx) {
       var p = ctx.pub, sec = ctx.secret;
@@ -113,7 +116,7 @@
       if (p.phase === 'over') {
         var f = p.final, t = v.player(f.trouble);
         return (f.won ? v.confetti() : '') + '<div class="po-over ' + (f.won ? 'won' : 'lost') + '"><p class="eyebrow">Town meeting adjourned</p><h1>' + (f.won ? 'The town is quiet again.' : 'The troublemaker got away with it.') + '</h1>' +
-          '<p class="po-sub">It was ' + e(t.name) + ' all along. You solved ' + p.solved + ' of ' + p.rounds + ' incidents' + (f.caught ? ' and caught them.' : ' and accused the wrong person.') + '</p>' +
+          '<p class="po-sub">It was ' + e(t.name) + ' all along. You solved ' + p.solved + ' of ' + p.rounds + ' incidents' + (f.caught ? ' and caught them.' : ' but did not identify the troublemaker with a unique vote.') + '</p>' +
           '<div class="po-actions"><button class="primary xl" data-act=\'{"type":"again"}\'>Play again</button><button class="ghost" data-sys=\'{"sys":"lobby"}\'>Pick another game</button></div></div>';
       }
       if (p.phase === 'accuse') return '<h1 class="po-q">One of you has been behind all of it. Who?</h1><p class="gm-rule">Solved ' + p.solved + ' of ' + p.rounds + '. Vote on your phone.</p>' + status('Deciding') + '<div class="po-actions"><button class="ghost" data-act=\'{"type":"force"}\'>Count the votes now</button></div>';
@@ -123,7 +126,7 @@
           return '<li class="' + (r ? (i === r.truth ? 'truth' : i === r.pick ? 'wrong' : '') : '') + '">' + e(o) + (r ? '<small>' + r.count[i] + '</small>' : '') + '</li>';
         }).join('') + '</ol>';
       };
-      if (p.phase === 'visit') return head + opts() + '<p class="gm-rule">Where do you look? Pick a place on your phone. Spread out.</p><div class="tn-places">' + p.places.map(function (x) { return '<span>' + e(x) + '</span>'; }).join('') + '</div>' + status('Choosing');
+      if (p.phase === 'visit') return head + opts() + '<p class="gm-rule">Pick a location on your phone. Spread out so the town covers more ground.</p><div class="tn-places">' + p.places.map(function (x) { return '<span>' + e(x) + '</span>'; }).join('') + '</div>' + status('Choosing');
       if (p.phase === 'meet') return head + opts() + '<p class="gm-rule">Town meeting. Say where you went and what you found. Then vote on what really happened.</p>' + status('Arguing') + '<div class="po-actions"><button class="ghost" data-act=\'{"type":"force"}\'>Count the votes now</button></div>';
       var r = p.result;
       return head + opts(r) + '<h1 class="po-q ' + (r.right ? 'right' : 'wrong') + '">' + (r.right ? 'Solved.' : r.pick === null ? 'The town couldn\u2019t agree.' : 'Wrong. The town blamed the wrong thing.') + '</h1>' +
@@ -144,12 +147,12 @@
       }
       if (p.phase === 'visit') {
         if (p.done[me]) return '<h1>On your way.</h1>' + side;
-        return '<h1>Where do you look?</h1><div class="stack">' + p.places.map(function (x, i) { return '<button class="sv-pick" data-act=\'{"type":"go","i":' + i + '}\'>' + e(x) + '</button>'; }).join('') + '</div>' + side;
+        return '<h1>Pick a location. Spread out and compare findings.</h1><div class="stack">' + p.places.map(function (x, i) { return '<button class="sv-pick" data-act=\'{"type":"go","i":' + i + '}\'>' + e(x) + '</button>'; }).join('') + '</div>' + side;
       }
       var found = '<div class="sv-rumor"><small>At the ' + e(pr.place || 'scene') + ' you found</small><b>' + (pr.gone ? 'Nothing. Someone got here first and the evidence is gone.' : e(pr.found || '…')) + '</b></div>';
       if (p.phase === 'meet') {
         if (p.done[me]) return found + '<h1>Vote\u2019s in.</h1>';
-        return found + '<h1>What really happened?</h1><div class="stack">' + p.options.map(function (o, i) { return '<button class="sv-pick" data-act=\'{"type":"say","i":' + i + '}\'>' + e(o) + '</button>'; }).join('') + '</div>' + side;
+        return found + '<h1>Review the clues. Which explanation is still possible?</h1><div class="stack">' + p.options.map(function (o, i) { return '<button class="sv-pick" data-act=\'{"type":"say","i":' + i + '}\'>' + e(o) + '</button>'; }).join('') + '</div>' + side;
       }
       return '<h1>' + (p.result.right ? 'Case closed.' : 'Not solved.') + '</h1>' + (v.isBoss ? '<button class="primary" data-act=\'{"type":"next"}\'>' + (p.round >= p.rounds ? 'Name the troublemaker' : 'Next incident') + '</button>' : '') + side + v.fact();
     }

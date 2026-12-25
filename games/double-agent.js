@@ -17,7 +17,13 @@
     ['An informant will leave a microfilm inside a hat. Which hat shop?', ['Uptown', 'Old Town', 'The airport']],
     ['A suspiciously heavy birthday cake is being delivered. Where to?', ['The embassy', 'The yacht club', 'The laundromat']],
     ['The rival director is going on \u201cvacation.\u201d Where really?', ['The mountains', 'The casino', 'The lighthouse']],
-    ['A coded message will be read out at tonight\u2019s bingo. Which hall?', ['The church hall', 'The veterans\u2019 hall', 'The cruise ship']]
+    ['A coded message will be read out at tonight\u2019s bingo. Which hall?', ['The church hall', 'The veterans\u2019 hall', 'The cruise ship']],
+    ["A priceless ceremonial spoon is being delivered under a false name. Where is the rendezvous?",["The antique shop","The train museum","The hotel kitchen"]],
+    ["Someone replaced a classified folder with a cookbook. Where is the original?",["The bakery","The planetarium","The records office"]],
+    ["A spy hid a key inside an ugly trophy. Where will it be presented?",["The miniature golf course","The county fair","The bowling alley"]],
+    ["A secret message is hidden in the announcements for a very small festival. Which venue?",["The community center","The waterfront stage","The old cinema"]],
+    ["An agent disguised as a piano tuner has one last delivery. Where?",["The music school","The airport lounge","The wedding venue"]],
+    ["A sealed envelope is taped beneath a restaurant table. Which restaurant?",["The pancake house","The noodle bar","The seafood shack"]]
   ];
   var NAMES = { A: 'Falcon', B: 'Otter' };
 
@@ -49,12 +55,12 @@
 
   Party.registerGame({
     id: 'double-agent', time: '15 min', kind: 'Teams and moles', name: 'Double Agent', color: '#d7c9a7', noBots: true, minPlayers: 4,
-    tagline: 'Two spy agencies, three possible drop points, and at least one of you working for the wrong side.',
+    tagline: "Two rival spy agencies. One destination. Not everyone wearing your badge is on your side.",
     howTo: [
-      'You\u2019re on Team ' + NAMES.A + ' or Team ' + NAMES.B + '. Your phone shows your team and one place the drop is NOT happening.',
-      'Double agents are told exactly where the drop is. They look like teammates but want their own team to get it wrong.',
-      'Send one private tip to anyone, true or false. Then everyone votes in private on where the drop is.',
-      'A team scores when most of its agents are right. After four missions, each team votes on whether it has a mole.'
+      "Your agency is Falcon or Otter. Regular agents learn one location that is NOT the drop. Double agents know the real location and work for the other agency.",
+      "Send a private tip excluding a location, true or false, to another player, or skip. Then vote for the real drop.",
+      "Each agency gets one point if its unique most-voted location is correct. A tie within an agency scores nothing.",
+      "After four missions, identify your agency's mole or vote No mole. A correct unique verdict earns two extra points. Most agency points wins; if the agencies tie, the double agents win."
     ],
     setup: function (ctx) {
       var p = ctx.pub, sec = ctx.secret, ids = ctx.shuffle(ctx.players.map(function (x) { return x.id; })), n = ids.length;
@@ -138,13 +144,13 @@
       var id = '<div class="da-id ' + pr.team + '"><small>Team ' + NAMES[pr.team] + (pr.double ? ' (cover)' : '') + '</small><b>' + (pr.double ? 'Double agent' : 'Agent') + '</b><span>' +
         (pr.double ? 'You secretly work for Team ' + NAMES[pr.team === 'A' ? 'B' : 'A'] + '. The drop is at <u>' + e(p.places[pr.know.is]) + '</u>. Make your cover team get it wrong.' : 'Intel: the drop is NOT at <u>' + e(p.places[pr.know.not]) + '</u>.') + '</span></div>';
       if (p.phase === 'accuse') {
-        if (p.done[me]) return '<h1>Report filed.</h1>';
+        if (p.done[me]) return '<h1>Final accusation submitted.</h1>';
         return '<h1>Is there a mole on Team ' + NAMES[pr.team] + '?</h1><div class="stack">' + p.order.filter(function (x) { return x !== me && p.team[x] === pr.team; }).map(function (x) {
           return '<button class="im-vote" data-act=\'' + e(JSON.stringify({ type: 'accuse', who: x })) + '\'>' + v.chip(v.player(x)) + '</button>';
         }).join('') + '<button class="ghost" data-act=\'{"type":"accuse","who":"none"}\'>Nobody. We\u2019re clean.</button></div>';
       }
       if (p.phase === 'intel') {
-        if (p.done[me]) return id + '<h1>Tip handled.</h1>';
+        if (p.done[me]) return id + '<h1>Tip submitted. Wait for the drop vote.</h1>';
         if (L.round !== p.round) { L.round = p.round; L.to = null; }
         if (!L.to) return id + '<h1>Send one private tip?</h1><div class="stack">' + p.order.filter(function (x) { return x !== me; }).map(function (x) {
           return '<button class="im-vote" data-local="to" data-arg="' + e(x) + '">' + v.chip(v.player(x)) + '<small class="muted">&nbsp;Team ' + NAMES[p.team[x]] + '</small></button>';

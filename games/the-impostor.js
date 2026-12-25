@@ -14,7 +14,10 @@
     'Things at home': ['Junk drawer', 'Air fryer', 'Remote control', 'Ceiling fan', 'Garage fridge', 'Doorbell camera', 'Recliner', 'Crockpot', 'Guest towels', 'Smoke detector', 'Leaf blower', 'Christmas tree'],
     Activities: ['Tailgating', 'Karaoke', 'Jury duty', 'Fishing', 'Moving day', 'Yard sale', 'Road trip', 'Wedding reception', 'Black Friday shopping', 'Camping', 'Family photo', 'Mowing the lawn'],
     Jobs: ['Lifeguard', 'Substitute teacher', 'Tow truck driver', 'Wedding DJ', 'Mall Santa', 'Referee', 'Hairdresser', 'Mail carrier', 'Youth pastor', 'Flight attendant', 'Plumber', 'Weatherman'],
-    Animals: ['Possum', 'Rooster', 'Alligator', 'Goat', 'Raccoon', 'Hound dog', 'Peacock', 'Mosquito', 'Armadillo', 'Squirrel', 'Catfish', 'Mule']
+    Animals: ['Possum', 'Rooster', 'Alligator', 'Goat', 'Raccoon', 'Hound dog', 'Peacock', 'Mosquito', 'Armadillo', 'Squirrel', 'Catfish', 'Mule'],
+    "Celebrations": ["Surprise party","Graduation","Baby shower","Family reunion","Housewarming","Birthday dinner","Anniversary","New Year celebration","Retirement party","Costume party","School dance","Cookout"],
+    "Everyday problems": ["Flat tire","Forgotten password","Lost keys","Dead phone","Missed flight","Laundry mishap","Slow internet","Wrong delivery","Burned dinner","Broken zipper","Spilled drink","Power outage"],
+    "Things you might rent": ["Moving truck","Movie","Formal suit","Bicycle","Cabin","Paddleboard","Storage unit","Party tent","Car","Golf cart","Costume","Tool"]
   };
   var CATS = Object.keys(SUBJECTS);
 
@@ -54,14 +57,14 @@
     name: 'The Impostor',
     color: '#a694ff',
     noBots: true,
-    tagline: 'Everyone knows the secret subject except one of you. Find the faker before they figure it out.',
+    tagline: "Everyone shares a secret except one person. Give just enough away to sound innocent.",
     minPlayers: 3,
     options: [{ id: 'rounds', label: 'Rounds', def: '4', choices: [{ v: '3', label: '3' }, { v: '4', label: '4' }, { v: '6', label: '6' }] }],
     howTo: [
-      'Check your phone and keep it to yourself. Everyone gets the same secret subject, except one impostor who only gets the category.',
-      'Go around the room. Each person says one short clue out loud. Be vague enough that the impostor can\u2019t work it out.',
-      'Impostor: listen hard, say something that sounds right, and act natural.',
-      'Then argue about it and vote on your phones. A caught impostor gets one guess at the subject to steal points back.'
+      "Your phone shows the secret subject or tells you that you're the Impostor. Impostors get its category, not the answer.",
+      "Take turns giving one short clue aloud. Do not say the subject. Impostors must bluff their way through.",
+      "Discuss suspicious clues, then vote privately. Only a uniquely highest vote for the Impostor counts as catching them.",
+      "Correct voters earn 2 points. An uncaught Impostor earns 3; a caught one earns 2 if they guess the subject from the options."
     ],
 
     setup: function (ctx) {
@@ -130,7 +133,7 @@
         : '<div class="im-card"><small>Category: ' + e(p.category) + '</small><b>' + e(pr.subject) + '</b><span>Give a clue. Don\u2019t make it obvious.</span></div>';
       if (p.phase === 'clue') return card + '<p class="muted">Keep this screen to yourself.</p>' + (v.isBoss ? '<button class="primary" data-act=\'{"type":"vote"}\'>Clues are done. Vote</button>' : '');
       if (p.phase === 'vote') {
-        if (p.done[me]) return '<h1>Vote\u2019s in.</h1><p class="muted">Stare someone down while you wait.</p>';
+        if (p.done[me]) return '<h1>Vote\u2019s in.</h1><p class="muted">Your vote is secret. Try not to look suspicious.</p>';
         return '<h1>Who\u2019s the impostor?</h1><div class="stack">' + p.order.filter(function (id) { return id !== me; }).map(function (id) {
           return '<button class="im-vote" data-act=\'' + e(JSON.stringify({ type: 'cast', who: id })) + '\'>' + v.chip(v.player(id)) + '</button>';
         }).join('') + '</div>';
@@ -142,7 +145,7 @@
         }).join('') + '</div>';
       }
       var g = r.gains[me] || 0;
-      return '<h1>' + (g ? '+' + g + ' for you.' : 'Nothing for you this round.') + '</h1><p class="muted">Your score: <b>' + (p.scores[me] || 0) + '</b></p>' +
+      return '<h1>' + (g ? '+' + g + ' for you.' : 'No points this round. The next clue is your chance.') + '</h1><p class="muted">Your score: <b>' + (p.scores[me] || 0) + '</b></p>' +
         (v.isBoss ? '<button class="primary" data-act=\'{"type":"next"}\'>' + (p.round >= p.rounds ? 'Final scores' : 'Next round') + '</button>' : '') + v.fact();
     }
   });

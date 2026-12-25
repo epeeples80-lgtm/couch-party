@@ -14,10 +14,12 @@
   var PARTS = ['Flux Dampener', 'Gravy Valve', 'Moon Brakes', 'Snack Hatch', 'Photon Squeegee', 'Panic Dial', 'Warp Blender', 'Left Antenna', 'Cosmic Wipers',
     'Turbo Kettle', 'Oxygen Bagpipes', 'Space Horn', 'Laser Toaster', 'Comet Net', 'Star Polish', 'Gyro Biscuit', 'Hull Zipper', 'Plasma Mop', 'Jelly Coupler',
     'Nebula Fan', 'Rocket Choke', 'Quantum Latch', 'Asteroid Bell', 'Thruster Mittens', 'Coolant Kazoo', 'Orbit Crank', 'Solar Blinds', 'Airlock Doormat',
-    'Meteor Umbrella', 'Captain\u2019s Recliner', 'Antimatter Whisk', 'Sonar Trombone', 'Zero-G Spatula', 'Engine Tickler', 'Beacon Banjo', 'Radar Pillow'];
+    'Meteor Umbrella', 'Captain\u2019s Recliner', 'Antimatter Whisk', 'Sonar Trombone', 'Zero-G Spatula', 'Engine Tickler', 'Beacon Banjo', 'Radar Pillow',
+    'Ion Spatula', 'Tractor Beam Leash', 'Black Hole Plug', 'Stardust Vacuum', 'Reactor Cozy', 'Fuel Gargler', 'Satellite Dish Towel', 'Escape Pod Bell',
+    'Hyperdrive Clutch', 'Moon Dust Sifter', 'Signal Bugle', 'Gravity Ladle'];
   var VERBS = ['Flip the', 'Engage the', 'Jiggle the', 'Reboot the', 'Smack the', 'Unplug the', 'Calibrate the', 'Wind up the'];
   var ALARMS = ['Oxygen circulation has failed.', 'The cargo bay is full of bees.', 'Somebody left the airlock ajar.', 'Engine two is making a goose noise.', 'The coffee machine is venting plasma.',
-    'Navigation thinks we are in Ohio.', 'The autopilot has resigned.', 'Gravity is on backwards.', 'The hull is humming a tune.', 'Life support wants a password.'];
+    'Navigation thinks we are in Ohio.', 'The autopilot has resigned.', 'Gravity is on backwards.', 'The hull is humming a tune.', 'Life support wants a password. The captain used their birthday.'];
 
   function seconds(p) { return Math.max(MIN_SECONDS, START_SECONDS - Math.floor(p.fixed / 4)); }
   function give(ctx, pid) {
@@ -39,12 +41,12 @@
 
   Party.registerGame({
     id: 'mission-control', time: '5 to 10 min', kind: 'Co-op, loud', name: 'Mission Control', color: '#3fd0e0', noBots: true, minPlayers: 2,
-    tagline: 'Your order is on your phone. The switch is on someone else\u2019s. Start yelling.',
+    tagline: "The spaceship is falling apart. Your instructions are on your phone. Your controls are on everyone else's.",
     howTo: [
-      'Every phone has four switches. No two phones have the same ones.',
-      'Your phone also shows one order. The switch it needs is on somebody else\u2019s phone, so shout it out.',
-      'Hear a switch you have? Flip it. Fast. Every order has a timer.',
-      'Missed orders damage the hull. Finish the repairs before the hull is gone.'
+      "Your phone has named switches and a timed repair order. The right switch is on someone else's screen.",
+      "Read your order aloud immediately. Listen for orders that name one of your switches.",
+      "Tap the named switch when someone calls it. A correct repair gives them a new order.",
+      "Every expired order damages the hull. Complete the repair target before the hull reaches zero."
     ],
     setup: function (ctx) {
       var p = ctx.pub, sec = ctx.secret, parts = ctx.shuffle(PARTS);
@@ -94,7 +96,7 @@
     },
     renderPlayer: function (v) {
       var p = v.pub, e = v.esc, pr = v.priv;
-      if (p.phase === 'over') return '<h1>' + (p.won ? 'You saved the ship.' : 'Well. That happened.') + '</h1>' + (v.isBoss ? '<button class="primary" data-act=\'{"type":"again"}\'>Fly again</button><button class="ghost" data-sys=\'{"sys":"lobby"}\'>Pick another game</button>' : '');
+      if (p.phase === 'over') return '<h1>' + (p.won ? 'You saved the ship.' : 'Mission failed. Flight insurance pending.') + '</h1>' + (v.isBoss ? '<button class="primary" data-act=\'{"type":"again"}\'>Fly again</button><button class="ghost" data-sys=\'{"sys":"lobby"}\'>Pick another game</button>' : '');
       if (p.crew.indexOf(v.me) < 0) return '<h1>You\u2019re on the next flight.</h1>' + v.fact();
       if (!pr) return '<h1>Booting your console…</h1>';
       var left = Math.max(0, pr.due - v.now), pct = Math.max(0, Math.min(100, left / (pr.span * 1000) * 100));

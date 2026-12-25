@@ -24,7 +24,25 @@
     ['Nobody knows it', 'Everybody knows it'], ['Relaxing', 'Stressful'], ['Bad first date', 'Great first date'],
     ['Dry', 'Wet'], ['Light', 'Heavy'], ['Breakfast food', 'Dinner food'], ['Bad name for a dog', 'Great name for a dog'],
     ['Ugly', 'Beautiful'], ['Villain', 'Hero'], ['Short', 'Long'], ['Rude', 'Polite'], ['Messy', 'Tidy'],
-    ['Southern', 'Not Southern at all'], ['Needs a nap', 'Needs coffee'], ['Hard to share', 'Easy to share']
+    ['Southern', 'Not Southern at all'], ['Needs a nap', 'Needs coffee'], ['Hard to share', 'Easy to share'],
+    ["Reasonable excuse","Outrageous excuse"],
+    ["Would share with Grandma","Would hide from Grandma"],
+    ["Harmless habit","Absolute dealbreaker"],
+    ["Terrible party guest","Perfect party guest"],
+    ["Easy to forgive","Impossible to forgive"],
+    ["Worth a five-minute drive","Worth a five-hour drive"],
+    ["Would borrow","Would never lend"],
+    ["Unconvincing alibi","Airtight alibi"],
+    ["Very normal to own","Hard to explain owning"],
+    ["Could live without it","Could not survive without it"],
+    ["Bad family tradition","Family tradition worth keeping"],
+    ["A tiny inconvenience","Day officially ruined"],
+    ["Terrible at a wedding","Perfect at a wedding"],
+    ["Low-effort gift","Incredible gift"],
+    ["Would not tell the neighbors","Would tell the whole town"],
+    ["Ordinary Tuesday","Once-in-a-lifetime day"],
+    ["Quietly impressive","Ridiculously impressive"],
+    ["Unnecessary rule","Rule we absolutely need"]
   ];
 
   function pt(v, r) { var a = Math.PI * (1 - v / 100); return (200 + r * Math.cos(a)).toFixed(1) + ' ' + (200 - r * Math.sin(a)).toFixed(1); }
@@ -51,13 +69,15 @@
     p.guessers = ctx.players.filter(function (x) { return x.id !== r.id; }).map(function (x) { return x.id; });
     if (!sec.deck.length) sec.deck = ctx.shuffle(CARDS);
     p.card = sec.deck.pop();
-    p.target = 6 + Math.floor(Math.random() * 89);
+    sec.target = 6 + Math.floor(Math.random() * 89); p.target = null;
+    ctx.priv[r.id] = { target: sec.target };
     p.clue = null; p.done = {}; p.result = null; p.phase = 'clue';
     sec.guesses = {};
   }
   function reveal(ctx) {
     var p = ctx.pub, sec = ctx.secret, ids = Object.keys(sec.guesses);
     var avg = Math.round(ids.reduce(function (s, id) { return s + sec.guesses[id]; }, 0) / ids.length);
+    p.target = sec.target;
     var diff = Math.abs(avg - p.target), gain = { side: null, letters: [] }, l;
     if (diff <= 6) { gain.side = 'team'; for (var i = 0; i < 2; i++) { l = ctx.spell.giveAny(p.board, 'team'); if (l) gain.letters.push(l); } }
     else if (diff <= 14) { gain.side = 'team'; l = ctx.spell.giveAny(p.board, 'team'); if (l) gain.letters.push(l); }
@@ -71,11 +91,16 @@
 
   Party.registerGame({
     id: 'dial-it-in', time: '15 min', kind: 'Everyone vs The Game',
-    howTo: ['A dial runs between two opposites, like Underrated and Overrated.', 'One of you sees a hidden target on the dial and gives a clue that belongs at that spot.', 'Everyone else drags their own needle to where they think the target is.', 'The room\u2019s average is the answer. Dead on wins two letters, close wins one, way off gives The Game one.'],
+    howTo: [
+      "The Clue Giver sees a hidden target between two ends of a dial, such as Underrated and Overrated.",
+      "Give a clue that fits the target. Never reveal the target itself.",
+      "Everyone else moves their needle to where the clue belongs. Your average position is the team's answer.",
+      "Within 6 points: two letters. Within 14: one. Within 24: neither side scores. Farther off: The Game gets a letter. Spell COUCH PARTY first."
+    ],
     name: 'Dial It In',
     color: '#6cb8ff',
     versus: true,
-    tagline: 'One clue, two opposites. Slide the dial to where you think the clue lands.',
+    tagline: "Give a clue that lands between two extremes, and hope the whole room lands with you.",
     minPlayers: 2,
 
     setup: function (ctx) {
@@ -108,7 +133,7 @@
     botAct: function (ctx, pid) {
       var p = ctx.pub;
       if (p.phase === 'guess' && p.guessers.indexOf(pid) >= 0 && !p.done[pid]) {
-        return { type: 'dial', pos: Math.max(0, Math.min(100, Math.round(p.target + (Math.random() - 0.5) * 50))) };
+        return { type: 'dial', pos: Math.max(0, Math.min(100, Math.round(ctx.secret.target + (Math.random() - 0.5) * 50))) };
       }
     },
 
@@ -151,15 +176,16 @@
       }
       if (p.phase === 'clue') {
         if (me !== p.reader) return '<h1>' + e(r.name) + ' is writing a clue.</h1><p class="muted">' + e(p.card[0]) + ' on one end, ' + e(p.card[1]) + ' on the other.</p>' + board + v.fact();
-        return '<h1>Only you can see the target.</h1>' + dial(p.card, { target: p.target }) +
-          '<form class="stack" data-local="clue"><label for="di-clue">Name something that sits right at the bright center of the target</label>' +
+        if (!v.priv || v.priv.target == null) return '<h1>Finding your target…</h1>';
+        return '<h1>Only you can see the target.</h1>' + dial(p.card, { target: v.priv.target }) +
+          '<form class="stack" data-local="clue"><label for="di-clue">Give a clue that fits the center of the highlighted target.</label>' +
           '<input id="di-clue" name="text" maxlength="40" autocomplete="off" placeholder="Your clue" required>' +
           '<button class="primary">Send clue</button></form>';
       }
       if (p.phase === 'guess') {
         if (me === p.reader) return '<h1>Clue sent.</h1><p class="muted">Say nothing. Enjoy the arguing.</p>' + board + v.fact();
         if (p.guessers.indexOf(me) < 0) return '<h1>You\u2019re in next round.</h1>' + v.fact();
-        if (p.done[me]) return '<h1>Locked in.</h1><p class="muted">Make your case to the room.</p>' + board + v.fact();
+        if (p.done[me]) return '<h1>Locked in.</h1><p class="muted">Your needle is locked. Compare opinions while everyone finishes.</p>' + board + v.fact();
         if (L.round !== p.round) { L.round = p.round; L.pos = 50; }
         return '<p class="eyebrow">' + e(r.name) + '\u2019s clue</p><h1 class="di-clue">\u201c' + e(p.clue) + '\u201d</h1>' +
           '<div class="di-touch" id="di-touch">' + dial(p.card, { needle: L.pos }) + '</div><p class="po-hint">Drag the needle to where the clue lands.</p>' +

@@ -27,12 +27,12 @@
 
   Party.registerGame({
     id: 'sabotage-night', time: '20 min', kind: 'Hidden saboteur', name: 'Sabotage Night', color: '#ff4d6d', noBots: true, minPlayers: 4,
-    tagline: 'Crack codes as a team for a shared prize. At least one teammate is feeding you bad numbers.',
+    tagline: "The whole crew knows part of the code. Someone is getting paid to make sure you never figure it out.",
     howTo: [
-      'Each round there is a secret code. Your phone shows you two of its digits. Every digit is on two phones.',
-      'One of you is the Operator and has to type the full code. Everyone else: tell them your digits.',
-      'Saboteurs see real digits too, and can say whatever they like.',
-      'The TV shows which digits were wrong, not who lied. Hit the prize target in five rounds, then vote on who the saboteur was.'
+      "Each safe has a secret code. Your phone shows two real digits and their positions. Each position has multiple holders.",
+      "Tell the Operator your digits, or lie if you're a Saboteur. The Operator enters the complete code, including their own clues.",
+      "Every correct digit earns $100. After a reveal, spend an investigation to check one person's actual clues; there are only two for the entire game.",
+      "Reach the prize target in five rounds to win as loyal players. Finally accuse a Saboteur for bonus points. Saboteurs win if the target is missed."
     ],
     setup: function (ctx) {
       var p = ctx.pub, sec = ctx.secret, n = ctx.players.length;
@@ -82,14 +82,14 @@
             return '<li class="' + (f.sabs.indexOf(id) >= 0 ? 'ouch' : 'miss') + '">' + v.chip(v.player(id)) + '<span>' + (f.count[id] || 0) + ' accusation' + ((f.count[id] || 0) === 1 ? '' : 's') + '</span><b></b></li>';
           }).join('') + '</ul><div class="po-actions"><button class="primary xl" data-act=\'{"type":"again"}\'>Play again</button><button class="ghost" data-sys=\'{"sys":"lobby"}\'>Pick another game</button></div></div>';
       }
-      if (p.phase === 'accuse') return pot + '<h1 class="po-q">Who was lying to you all night?</h1><p class="gm-rule">Vote on your phone.</p><div class="po-status">' + p.order.map(function (id) {
+      if (p.phase === 'accuse') return pot + '<h1 class="po-q">Who was feeding false digits?</h1><p class="gm-rule">Vote on your phone.</p><div class="po-status">' + p.order.map(function (id) {
         return '<span class="po-who' + (p.done[id] ? ' in' : '') + '">' + v.chip(v.player(id)) + '<small>' + (p.done[id] ? 'Voted' : 'Deciding') + '</small></span>';
       }).join('') + '</div><div class="po-actions"><button class="ghost" data-act=\'{"type":"force"}\'>Count the votes now</button></div>';
       var head = '<p class="eyebrow">Safe ' + p.round + ' of ' + p.rounds + ' \u00b7 Operator: ' + e(op.name) + '</p>' + pot;
       if (p.phase === 'crack') {
         var blanks = ''; for (var i = 0; i < p.len; i++) blanks += '<b>?</b>';
         return head + '<div class="sn-code">' + blanks + '</div><h1 class="po-q"><span style="color:' + e(op.color) + '">' + e(op.name) + '</span> is on the keypad. Everybody tell them your digits.</h1>' +
-          '<p class="gm-rule">Each digit is on two phones. If two people disagree, one of them is lying.</p>';
+          '<p class="gm-rule">Every digit appears on multiple phones. Compare reports; a disagreement means at least one report is wrong.</p>';
       }
       var r = p.result;
       return head + '<div class="sn-code">' + r.code.map(function (d, i) { return '<b class="' + (r.right[i] ? 'ok' : 'bad') + '">' + d + (r.right[i] ? '' : '<small>typed ' + e(r.entry[i]) + '</small>') + '</b>'; }).join('') + '</div>' +
@@ -106,7 +106,7 @@
       var side = '<details class="cn-role ' + (pr.sab ? 'traitor' : 'loyal') + '"><summary>Your secret side (tap to peek)</summary><b>' + (pr.sab ? 'Saboteur' : 'Team player') + '</b><span>' +
         (pr.sab ? 'Keep the pot under the target. Lie about your digits, but not so often that you get caught.' + (pr.mates.length ? ' With you: ' + pr.mates.map(function (id) { return e(v.player(id).name); }).join(', ') + '.' : '') : 'Tell the truth and work out who isn\u2019t.') + '</span></details>';
       if (p.phase === 'accuse') {
-        if (p.done[me]) return '<h1>Accusation made.</h1>';
+        if (p.done[me]) return '<h1>Accusation locked. Wait for the reveal.</h1>';
         return '<h1>Who was the saboteur?</h1><div class="stack">' + p.order.filter(function (id) { return id !== me; }).map(function (id) {
           return '<button class="im-vote" data-act=\'' + e(JSON.stringify({ type: 'accuse', who: id })) + '\'>' + v.chip(v.player(id)) + '</button>';
         }).join('') + '</div>';
