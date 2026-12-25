@@ -161,9 +161,7 @@
         if (p.done[me]) return '<h1>Locked in.</h1><p class="muted">Make your case to the room.</p>' + board + v.fact();
         if (L.round !== p.round) { L.round = p.round; L.pos = 50; }
         return '<p class="eyebrow">' + e(r.name) + '\u2019s clue</p><h1 class="di-clue">\u201c' + e(p.clue) + '\u201d</h1>' +
-          '<div class="di-slide"><label for="di-range" class="sr">Where does it land?</label>' +
-          '<input type="range" id="di-range" min="0" max="100" step="1" data-input="pos">' +
-          '<div class="di-ends"><span>' + e(p.card[0]) + '</span><span>' + e(p.card[1]) + '</span></div></div>' +
+          '<div class="di-touch" id="di-touch">' + dial(p.card, { needle: L.pos }) + '</div><p class="po-hint">Drag the needle to where the clue lands.</p>' +
           '<button class="primary" data-local="lock">Lock it in</button>';
       }
       var res = p.result, mine = res.each[me];
@@ -171,13 +169,23 @@
         (mine != null ? '<p class="muted">Your own slide was ' + Math.abs(mine - p.target) + ' away from the center.</p>' : '') + board +
         (v.isBoss ? '<button class="primary" data-act=\'{"type":"next"}\'>' + (p.winner ? 'See the final result' : 'Next round') + '</button>' : '<p class="muted">Waiting for the next round.</p>') + v.fact();
     },
-    mount: function (root, v) {
-      var el = root.querySelector('#di-range');
-      if (el && v.local.pos != null) el.value = v.local.pos;
+    mount: function (root, v, api) {
+      var box = root.querySelector('#di-touch'); if (!box || box._on) return; box._on = true;
+      var svg = box.querySelector('svg'), needle = box.querySelector('.di-needle'), L = v.local, down = false;
+      function move(ev) {
+        var r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * 400, y = (ev.clientY - r.top) / r.height * 232;
+        var a = Math.atan2(Math.max(0, 200 - y), x - 200), val = Math.round((1 - a / Math.PI) * 100);
+        L.pos = Math.max(0, Math.min(100, val));
+        var q = pt(L.pos, 165).split(' ');
+        needle.setAttribute('x2', q[0]); needle.setAttribute('y2', q[1]);
+      }
+      box.addEventListener('pointerdown', function (ev) { ev.preventDefault(); down = true; try { box.setPointerCapture(ev.pointerId); } catch (x) { } api.hold(true); move(ev); });
+      box.addEventListener('pointermove', function (ev) { if (down) move(ev); });
+      function up() { if (down) { down = false; api.hold(false); } }
+      box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
     },
     onLocal: function (v, name, arg, form) {
-      if (name === 'pos') v.local.pos = Number(arg);
-      else if (name === 'clue' && form) return { type: 'clue', text: form.text };
+      if (name === 'clue' && form) return { type: 'clue', text: form.text };
       else if (name === 'lock') return { type: 'dial', pos: v.local.pos == null ? 50 : v.local.pos };
     }
   });
