@@ -426,3 +426,20 @@ body.g-the-town { --bg: #1d3a3a; --panel: #285050; --panel2: #336666; --muted: #
 body.g-the-town h1 { letter-spacing: 0; } body.g-the-town .sv-rumor { background: #fff8e1; color: #2a1d0a; border: 0; border-radius: 4px; transform: rotate(-1deg); box-shadow: 4px 6px 0 rgba(0,0,0,.35); } body.g-the-town .sv-rumor small { color: #8a5a00; }
 body.g-double-agent { --bg: #1e1b16; --panel: #2c2820; --panel2: #3a352a; --muted: #c2b79d; --gold: #d7c9a7; --ink: #efe6d0; --display: "Special Elite", "Courier New", monospace; background-color: #1e1b16; background-image: repeating-linear-gradient(0deg, rgba(215,201,167,.04) 0 1px, transparent 1px 26px); }
 body.g-double-agent h1 { letter-spacing: 0; font-weight: 400; } body.g-double-agent .da-places div { border-radius: 2px; background: #efe6d0; } body.g-double-agent .primary { box-shadow: 0 5px 0 #8f8566; }
+
+/* ---------- phone feel ---------- */
+html { -webkit-text-size-adjust: 100%; }
+button, .btn, .po-chip, .mc-switch, .sv-pick, .im-vote { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.po-chip { touch-action: none; }
+.mode-play { overscroll-behavior-y: contain; }
+.mc-timer i { transition: width .2s linear; width: 100%; }
+/* Pecking Order fits one phone screen so nobody has to scroll past draggable cards */
+.mode-play .po-slot { min-height: 50px; padding: 3px 3px 3px 88px; } .mode-play .po-slots { gap: 5px; }
+.mode-play .po-chip { padding: 7px 10px; font-size: .92em; } .mode-play .po-tray { gap: 6px; padding: 2px 0; }
+.mode-play .po-hint { font-size: .78em; margin-top: -10px; }
+@media (max-height: 720px) { .mode-play .ph-main h1 { font-size: 1.35em; } .mode-play .ph-main { gap: 10px; padding-top: 6px; } .mode-play .po-slot { min-height: 44px; } }
+
+button.mechip { border: 0; color: var(--ink); font: 700 1em var(--body); cursor: pointer; }
+.mechip i { font: 600 .62em var(--body); font-style: normal; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-left: .2em; }
+.banner button { background: #2a0703; color: #fff; padding: .2em .7em; border-radius: 99px; font-size: .9em; margin-left: .5em; }
+@media (max-height: 720px) { .mode-play .po-hint { display: none; } }
