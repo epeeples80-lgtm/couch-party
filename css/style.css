@@ -310,3 +310,36 @@ input::placeholder { color: #8c7aa9; font-weight: 400; }
 .sv-pick { justify-content: flex-start; background: var(--panel); border: 2px solid transparent; } .sv-pick.on { border-color: var(--mint); background: var(--panel2); color: var(--mint); }
 
 .gamegrid { grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: .66em; gap: .5em; } .gamegrid .gamecard { padding: .7em .9em; } .gamegrid .gamecard span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---------- a different world for each game ---------- */
+body { transition: background-color .5s; }
+/* Great Minds: chalkboard */
+body.g-great-minds { --bg: #12332f; --panel: #1b4640; --panel2: #24574f; --muted: #a9cfc6; --gold: #ffe066; --line: rgba(255,255,255,.18); --display: "Patrick Hand", "Comic Sans MS", cursive; background-color: #12332f; background-image: radial-gradient(70vw 60vh at 50% -10%, rgba(255,255,255,.09), transparent 70%); }
+body.g-great-minds h1, body.g-great-minds .gm-clue, body.g-great-minds .gm-word { letter-spacing: 0; }
+body.g-great-minds .gm-clue { background: #fdf6d8; border-radius: 4px; box-shadow: 3px 5px 0 rgba(0,0,0,.35); }
+/* Dial It In: night-radio console */
+body.g-dial-it-in { --bg: #0b1730; --panel: #132650; --panel2: #1b3470; --muted: #9fb6e6; --gold: #ffd166; --display: "Orbitron", "Arial Black", sans-serif; background-color: #0b1730; background-image: linear-gradient(rgba(108,184,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(108,184,255,.07) 1px, transparent 1px); background-size: 44px 44px; }
+body.g-dial-it-in h1 { letter-spacing: .01em; font-size: 1.7em; } body.g-dial-it-in .di-clue { font-size: 2em; }
+body.g-dial-it-in .di-face { fill: #0b1730; stroke: #6cb8ff; }
+/* Sketchy Telephone: kraft paper and marker */
+body.g-sketchy-telephone { --bg: #3a2a1c; --panel: #4b3725; --panel2: #5d4530; --muted: #dcc7a8; --gold: #ff8fab; --display: "Gochi Hand", "Comic Sans MS", cursive; background-color: #3a2a1c; background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 2px, transparent 2px 34px); }
+body.g-sketchy-telephone .sk-art, body.g-sketchy-telephone .sk-canvas { background: #fffaf0; border-radius: 6px; box-shadow: 4px 6px 0 rgba(0,0,0,.35); transform: rotate(-.6deg); }
+body.g-sketchy-telephone .sk-text { background: #ffe66d; border-radius: 4px; transform: rotate(1deg); box-shadow: 4px 6px 0 rgba(0,0,0,.35); }
+/* Higher or Lower: prime-time game show */
+body.g-higher-lower { --bg: #5a0b3c; --panel: #7a1552; --panel2: #96206a; --muted: #f3b9dc; --gold: #ffd60a; --display: "Bowlby One", "Arial Black", sans-serif; background-color: #5a0b3c; background-image: radial-gradient(40vw 60vh at 20% -10%, rgba(255,214,10,.28), transparent 70%), radial-gradient(40vw 60vh at 80% -10%, rgba(108,184,255,.25), transparent 70%), repeating-conic-gradient(from 0deg at 50% 120%, rgba(255,255,255,.04) 0 6deg, transparent 6deg 12deg); }
+body.g-higher-lower h1, body.g-higher-lower .hl-est b, body.g-higher-lower .hl-ans b { letter-spacing: 0; font-weight: 400; }
+body.g-higher-lower .hl-est { border: .25em solid #ffd60a; }
+/* The Impostor: redacted case file */
+body.g-the-impostor { --bg: #131316; --panel: #1f1f25; --panel2: #2b2b33; --muted: #a3a3ad; --gold: #e9e4d4; --ink: #f1ede2; --display: "Special Elite", "Courier New", monospace; background-color: #131316; background-image: radial-gradient(50vw 50vh at 50% 0, rgba(255,77,77,.12), transparent 70%); }
+body.g-the-impostor h1 { letter-spacing: 0; font-weight: 400; } body.g-the-impostor .eyebrow { color: #ff4d4d; }
+body.g-the-impostor .im-card { border-radius: 4px; background: #efe9d9; box-shadow: 6px 8px 0 rgba(0,0,0,.5); transform: rotate(-1deg); } body.g-the-impostor .im-card.imp { background: #131316; }
+body.g-the-impostor .primary { box-shadow: 0 5px 0 #8f8a7c; }
+/* The Heist: art-deco vault */
+body.g-the-heist { --bg: #0c0b09; --panel: #1b1811; --panel2: #2a2518; --muted: #c9b98a; --gold: #d4af37; --ink: #f6eed6; --line: rgba(212,175,55,.3); --display: "Limelight", Georgia, serif; background-color: #0c0b09; background-image: repeating-linear-gradient(60deg, rgba(212,175,55,.06) 0 2px, transparent 2px 40px), repeating-linear-gradient(-60deg, rgba(212,175,55,.06) 0 2px, transparent 2px 40px); }
+body.g-the-heist h1 { letter-spacing: .01em; font-weight: 400; } body.g-the-heist .stage { border-top-color: #d4af37; }
+body.g-the-heist .he-vault { border: 3px double #0c0b09; outline: 3px solid #d4af37; border-radius: 6px; } body.g-the-heist .rank li, body.g-the-heist .hl-picks li { border-radius: 6px; border: 1px solid rgba(212,175,55,.3); }
+/* Survival Committee: expedition field guide */
+body.g-survival-committee { --bg: #1c2a1e; --panel: #27392a; --panel2: #334a37; --muted: #b9cfae; --gold: #f2a93b; --display: "Alfa Slab One", Georgia, serif; background-color: #1c2a1e; background-image: repeating-radial-gradient(circle at 80% 20%, transparent 0 38px, rgba(242,169,59,.05) 38px 40px); }
+body.g-survival-committee h1 { letter-spacing: 0; font-weight: 400; }
+body.g-survival-committee .sv-item { border-radius: 4px; background: #f3e9cf; } body.g-survival-committee .sv-item:nth-child(3n) { background: #f2a93b; }
+body.g-survival-committee .sv-rumor { background: #f3e9cf; color: #2a1d0a; border: 0; border-radius: 4px; transform: rotate(-1deg); box-shadow: 4px 6px 0 rgba(0,0,0,.4); } body.g-survival-committee .sv-rumor small { color: #8a5a00; }
