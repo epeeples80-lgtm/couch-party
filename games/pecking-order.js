@@ -1,10 +1,10 @@
 /* Pecking Order
  *
- * One player is the Ranker. Five things appear. The Ranker secretly orders
- * them from love to loathe while everyone else guesses that order on their
- * own phone. The room's guesses are blended into one group answer. Every
- * spot the group gets right scores for the Team, every miss scores for the
- * House. First side to its goal wins.
+ * One player is the Ranker. Five cards appear, each carrying a letter. The
+ * Ranker secretly places them from love to loathe while everyone else places
+ * their guess. Guesses are blended into one room answer. Each card the room
+ * puts in the right spot wins its letter for the Team. Misses hand the letter
+ * to The Game. First side to spell COUCH PARTY wins.
  */
 (function () {
   'use strict';
@@ -45,75 +45,72 @@
     'Garden gnomes', 'Whistling', 'A haircut you did not ask for', 'Potlucks', 'A rooster next door',
     'New car smell', 'Truck stop souvenirs', 'Dancing at weddings', 'Stale chips', 'The secret family recipe'
   ];
-  var LENGTHS = { short: { team: 8, house: 12 }, standard: { team: 12, house: 18 }, long: { team: 16, house: 24 } };
   var LABELS = ['Love', 'Like', 'Meh', 'Dislike', 'Loathe'];
   var STEP_MS = 2300;
 
-  function isPerm(o) {
-    return Array.isArray(o) && o.length === 5 && o.slice().sort().join() === '0,1,2,3,4';
-  }
-  function draw(ctx) {
-    if (ctx.secret.deck.length < 5) ctx.secret.deck = ctx.shuffle(DECK.concat(ctx.secret.custom || []));
-    return ctx.secret.deck.splice(0, 5);
-  }
+  function isPerm(o) { return Array.isArray(o) && o.length === 5 && o.slice().sort().join() === '0,1,2,3,4'; }
   function startRound(ctx) {
-    var p = ctx.pub, ps = ctx.players;
+    var p = ctx.pub, sec = ctx.secret, hs = ctx.humans;
     p.round++;
-    var ranker = ps[p.turn % ps.length]; p.turn++;
+    var ranker = hs[p.turn % hs.length]; p.turn++;
     p.ranker = ranker.id;
-    p.guessers = ps.filter(function (x) { return x.id !== ranker.id; }).map(function (x) { return x.id; });
-    p.items = draw(ctx);
+    p.guessers = ctx.players.filter(function (x) { return x.id !== ranker.id; }).map(function (x) { return x.id; });
+    if (sec.deck.length < 5) sec.deck = ctx.shuffle(DECK.concat(sec.custom));
+    p.items = sec.deck.splice(0, 5);
+    if (sec.bag.length < 5) sec.bag = sec.bag.concat(ctx.spell.bag());
+    p.letters = sec.bag.splice(0, 5);
     p.locked = {}; p.result = null; p.gain = null; p.step = 0; p.phase = 'rank';
-    ctx.secret.actual = null; ctx.secret.guesses = {};
+    sec.actual = null; sec.guesses = {};
   }
   function reveal(ctx) {
-    var p = ctx.pub, sec = ctx.secret, ids = Object.keys(sec.guesses);
-    // Blend guesses: lowest total position wins the top spot. Ties go to the item more people put first.
+    var p = ctx.pub, sec = ctx.secret, ids = Object.keys(sec.guesses), friendly = ctx.opts.mode !== 'classic';
     var sum = [0, 0, 0, 0, 0], firsts = [0, 0, 0, 0, 0];
     ids.forEach(function (id) { sec.guesses[id].forEach(function (item, pos) { sum[item] += pos; if (pos === 0) firsts[item]++; }); });
     var group = [0, 1, 2, 3, 4].sort(function (a, b) { return sum[a] - sum[b] || firsts[b] - firsts[a] || a - b; });
-    var hits = group.map(function (item, pos) { return item === sec.actual[pos]; });
+    // Outcome per card: right spot = Team, one spot off in friendly mode = nobody, otherwise The Game.
+    var out = [0, 1, 2, 3, 4].map(function (item) {
+      var d = Math.abs(group.indexOf(item) - sec.actual.indexOf(item));
+      return d === 0 ? 'team' : (friendly && d === 1) ? 'none' : 'game';
+    });
     var per = {};
     ids.forEach(function (id) {
       per[id] = sec.guesses[id].filter(function (item, pos) { return item === sec.actual[pos]; }).length;
       p.scores[id] = (p.scores[id] || 0) + per[id];
     });
-    var team = hits.filter(Boolean).length;
-    p.result = { actual: sec.actual, group: group, hits: hits, per: per, guesses: sec.guesses };
-    p.gain = { team: team, house: 5 - team };
+    p.result = { actual: sec.actual, group: group, out: out, per: per, guesses: sec.guesses };
     p.phase = 'reveal'; p.step = 0; p.stepAt = ctx.now;
   }
-  function meter(label, val, goal, cls) {
-    var pct = Math.min(100, Math.round(val / goal * 100));
-    return '<div class="po-meter ' + cls + '"><div class="po-meter-top"><span>' + label + '</span><b>' + val + '<i> / ' + goal + '</i></b></div>' +
-      '<div class="po-bar"><div style="width:' + pct + '%"></div></div></div>';
-  }
+  function tile(letter, cls) { return '<b class="po-tile ' + (cls || '') + '">' + letter + '</b>'; }
   function leaderboard(v) {
-    var rows = v.players.map(function (pl) { return { pl: pl, n: v.pub.scores[pl.id] || 0 }; })
-      .sort(function (a, b) { return b.n - a.n; });
-    return '<ol class="po-board">' + rows.map(function (r) {
-      return '<li>' + v.chip(r.pl) + '<b>' + r.n + '</b></li>';
-    }).join('') + '</ol>';
+    var rows = v.players.map(function (pl) { return { pl: pl, n: v.pub.scores[pl.id] || 0 }; }).sort(function (a, b) { return b.n - a.n; });
+    return '<ol class="po-board">' + rows.map(function (r) { return '<li>' + v.chip(r.pl) + '<b>' + r.n + '</b></li>'; }).join('') + '</ol>';
+  }
+  function gainText(g) {
+    function list(a) { return a.length ? a.join(', ') : 'nothing new'; }
+    return '<b class="t">Team</b> wins ' + list(g.team) + ' <span class="dot"></span> <b class="h">The Game</b> takes ' + list(g.game);
   }
 
   Party.registerGame({
     id: 'pecking-order',
     name: 'Pecking Order',
+    color: '#ffb627',
+    versus: true,
     tagline: 'One of you ranks five things from love to loathe. The rest of you guess the order.',
     minPlayers: 2,
     options: [{
-      id: 'length', label: 'Game length', def: 'standard',
-      choices: [{ v: 'short', label: 'Short' }, { v: 'standard', label: 'Standard' }, { v: 'long', label: 'Long' }]
+      id: 'mode', label: 'Scoring', def: 'friendly',
+      choices: [{ v: 'friendly', label: 'Friendly' }, { v: 'classic', label: 'Classic' }]
     }],
 
     /* ----- host logic ----- */
     setup: function (ctx) {
-      var p = ctx.pub;
-      p.round = 0; p.turn = Math.floor(Math.random() * ctx.players.length);
-      p.team = 0; p.house = 0; p.scores = {}; p.custom = 0; p.winner = null;
-      p.goal = LENGTHS[ctx.opts.length] || LENGTHS.standard;
-      ctx.secret.custom = ctx.secret.custom || [];
-      ctx.secret.deck = ctx.shuffle(DECK.concat(ctx.secret.custom));
+      var p = ctx.pub, sec = ctx.secret;
+      p.round = 0; p.turn = Math.floor(Math.random() * ctx.humans.length);
+      p.board = ctx.spell.fresh(); p.scores = {}; p.custom = 0; p.winner = null;
+      p.friendly = ctx.opts.mode !== 'classic';
+      sec.custom = sec.custom || [];
+      sec.deck = ctx.shuffle(DECK.concat(sec.custom));
+      sec.bag = ctx.spell.bag();
       startRound(ctx);
     },
     onAction: function (ctx, pid, a) {
@@ -140,14 +137,22 @@
         p.custom = sec.custom.length; ctx.commit();
       }
     },
+    botAct: function (ctx, pid) {
+      var p = ctx.pub;
+      if (p.phase === 'rank' && p.guessers.indexOf(pid) >= 0 && !p.locked[pid]) return { type: 'rank', order: ctx.shuffle([0, 1, 2, 3, 4]) };
+    },
     tick: function (ctx) {
       var p = ctx.pub;
       if (p.phase !== 'reveal' || ctx.now - p.stepAt < STEP_MS) return;
       p.step++; p.stepAt = ctx.now;
       if (p.step > 5) {
-        p.team += p.gain.team; p.house += p.gain.house;
-        var t = p.team >= p.goal.team, h = p.house >= p.goal.house;
-        if (t || h) p.winner = (t && h) ? (p.team / p.goal.team >= p.house / p.goal.house ? 'team' : 'house') : t ? 'team' : 'house';
+        var gain = { team: [], game: [] };
+        p.result.out.forEach(function (o, item) {
+          if (o !== 'none' && ctx.spell.give(p.board, o, p.letters[item])) gain[o].push(p.letters[item]);
+        });
+        p.gain = gain;
+        var t = ctx.spell.done(p.board, 'team'), g = ctx.spell.done(p.board, 'game');
+        if (t || g) p.winner = t ? 'team' : 'game';
         p.phase = 'summary';
       }
       ctx.commit();
@@ -155,50 +160,44 @@
 
     /* ----- TV ----- */
     renderHost: function (v) {
-      var p = v.pub, e = v.esc, ranker = v.player(p.ranker);
-      var score = '<div class="po-score">' + meter('Team', p.team, p.goal.team, 'team') +
-        '<div class="po-round">Round ' + p.round + '</div>' + meter('The House', p.house, p.goal.house, 'house') + '</div>';
+      var p = v.pub, e = v.esc, ranker = v.player(p.ranker), board = v.spell.html(p.board);
       if (p.phase === 'over') {
         var won = p.winner === 'team';
-        return score + '<div class="po-over ' + (won ? 'won' : 'lost') + '"><p class="eyebrow">Final</p>' +
-          '<h1>' + (won ? 'The Team wins.' : 'The House wins.') + '</h1>' +
+        return (won ? v.confetti() : '') + board + '<div class="po-over ' + (won ? 'won' : 'lost') + '"><p class="eyebrow">Final</p>' +
+          '<h1>' + (won ? 'The Team spelled it first.' : 'The Game spelled it first.') + '</h1>' +
           '<p class="po-sub">' + (won ? 'You know each other suspiciously well.' : 'Do you people even know each other?') + '</p>' +
           '<p class="eyebrow">Best mind readers</p>' + leaderboard(v) +
           '<div class="po-actions"><button class="primary xl" data-act=\'{"type":"again"}\'>Play again</button>' +
           '<button class="ghost" data-sys=\'{"sys":"lobby"}\'>Pick another game</button></div></div>';
       }
       if (p.phase === 'rank') {
-        var waiting = [p.ranker].concat(p.guessers).filter(function (id) { return !p.locked[id]; });
+        var all = [p.ranker].concat(p.guessers), waiting = all.filter(function (id) { return !p.locked[id]; });
         var canForce = p.locked[p.ranker] && p.guessers.some(function (id) { return p.locked[id]; }) && waiting.length;
-        return score + '<h1 class="po-q">How does <span style="color:' + e(ranker.color) + '">' + e(ranker.name) + '</span> rank these, love to loathe?</h1>' +
+        return board + '<h1 class="po-q"><small>Round ' + p.round + '</small>How does <span style="color:' + e(ranker.color) + '">' + e(ranker.name) + '</span> rank these, love to loathe?</h1>' +
           '<div class="po-cards">' + p.items.map(function (it, i) {
-            return '<div class="po-card" style="--i:' + i + '"><span>' + e(it) + '</span></div>';
+            return '<div class="po-card" style="--i:' + i + '">' + tile(p.letters[i]) + '<span>' + e(it) + '</span></div>';
           }).join('') + '</div>' +
-          '<div class="po-status">' + [p.ranker].concat(p.guessers).map(function (id) {
-            var pl = v.player(id);
-            return '<span class="po-who' + (p.locked[id] ? ' in' : '') + '">' + v.chip(pl, id === p.ranker ? '<em>ranking</em>' : '') +
+          '<div class="po-status">' + all.map(function (id) {
+            return '<span class="po-who' + (p.locked[id] ? ' in' : '') + '">' + v.chip(v.player(id), id === p.ranker ? '<em>ranking</em>' : '') +
               '<small>' + (p.locked[id] ? 'Locked in' : 'Thinking') + '</small></span>';
           }).join('') + '</div>' +
           (canForce ? '<div class="po-actions"><button class="ghost" data-act=\'{"type":"force"}\'>Reveal without waiting for ' + waiting.length + ' more</button></div>' : '');
       }
-      // reveal + summary: spots are revealed from Loathe up to Love
       var r = p.result, shown = p.phase === 'summary' ? 5 : Math.min(5, p.step);
       var rows = [0, 1, 2, 3, 4].map(function (pos) {
-        var open = pos >= 5 - shown, fresh = p.phase === 'reveal' && pos === 5 - shown;
-        return '<div class="po-row' + (open ? (r.hits[pos] ? ' hit' : ' miss') : '') + (fresh ? ' fresh' : '') + '">' +
+        var open = pos >= 5 - shown, fresh = p.phase === 'reveal' && pos === 5 - shown, item = r.actual[pos], o = r.out[item];
+        return '<div class="po-row' + (open ? ' ' + o : '') + (fresh ? ' fresh' : '') + '">' +
           '<div class="po-pos"><b>' + (pos + 1) + '</b><span>' + LABELS[pos] + '</span></div>' +
           '<div class="po-cell guess">' + e(p.items[r.group[pos]]) + '</div>' +
-          '<div class="po-mark">' + (open ? (r.hits[pos] ? '\u2713' : '\u2717') : '') + '</div>' +
-          '<div class="po-cell actual">' + (open ? e(p.items[r.actual[pos]]) : '<i>?</i>') + '</div></div>';
+          '<div class="po-mark">' + (open ? (o === 'team' ? '\u2713' : o === 'none' ? '\u2248' : '\u2717') : '') + '</div>' +
+          '<div class="po-cell actual">' + (open ? tile(p.letters[item]) + e(p.items[item]) : '<i>?</i>') + '</div></div>';
       }).join('');
       var foot = '';
       if (p.phase === 'summary') {
-        var best = Object.keys(r.per).sort(function (a, b) { return r.per[b] - r.per[a]; })[0];
-        foot = '<div class="po-sum"><p><b class="t">+' + p.gain.team + '</b> Team <span class="dot"></span> <b class="h">+' + p.gain.house + '</b> The House' +
-          (best && r.per[best] > 0 ? ' <span class="dot"></span> Sharpest read: ' + e(v.player(best).name) + ' with ' + r.per[best] + ' of 5' : '') + '</p>' +
+        foot = '<div class="po-sum"><p>' + gainText(p.gain) + '</p>' +
           '<button class="primary xl" data-act=\'{"type":"next"}\'>' + (p.winner ? 'See the final result' : 'Next round') + '</button></div>';
       }
-      return score + '<div class="po-table"><div class="po-headrow"><span></span><span>The room guessed</span><span></span>' +
+      return board + '<div class="po-table"><div class="po-headrow"><span></span><span>The room guessed</span><span></span>' +
         '<span>' + e(ranker.name) + ' actually said</span></div>' + rows + '</div>' + foot;
     },
 
@@ -206,50 +205,66 @@
     renderPlayer: function (v) {
       var p = v.pub, e = v.esc, L = v.local, me = v.me, ranker = v.player(p.ranker);
       var isRanker = me === p.ranker, isGuesser = p.guessers.indexOf(me) >= 0;
+      var board = v.spell.html(p.board);
       var addCard = '<form class="po-add" data-local="addCard"><label for="po-new">Add your own card to the deck</label>' +
         '<div class="row"><input id="po-new" name="text" maxlength="40" autocomplete="off" placeholder="Uncle Ray\u2019s chili" required>' +
         '<button class="ghost">Add</button></div>' + (p.custom ? '<small>' + p.custom + ' homemade cards in the deck</small>' : '') + '</form>';
       if (p.phase === 'over') {
-        return '<h1>' + (p.winner === 'team' ? 'The Team wins.' : 'The House wins.') + '</h1>' +
+        return board + '<h1>' + (p.winner === 'team' ? 'The Team wins.' : 'The Game wins.') + '</h1>' +
           '<p class="muted">You read ' + (p.scores[me] || 0) + ' spots right this game.</p>' +
           (v.isBoss ? '<button class="primary" data-act=\'{"type":"again"}\'>Play again</button><button class="ghost" data-sys=\'{"sys":"lobby"}\'>Pick another game</button>' : '');
       }
       if (p.phase === 'rank') {
-        if (!isRanker && !isGuesser) return '<h1>You\u2019re in next round.</h1><p class="muted">This one started before you joined.</p>' + addCard;
+        if (!isRanker && !isGuesser) return '<h1>You\u2019re in next round.</h1><p class="muted">This one started before you joined.</p>' + v.fact() + addCard;
         if (p.locked[me]) {
-          return '<h1>Locked in.</h1><p class="muted">Eyes on the TV. ' +
-            (isRanker ? 'No hints, no faces.' : 'Argue your case out loud while you wait.') + '</p>' + addCard;
+          return '<h1>Locked in.</h1><p class="muted">' + (isRanker ? 'No hints, no faces.' : 'Argue your case out loud while you wait.') + '</p>' + board + v.fact() + addCard;
         }
-        if (L.round !== p.round) { L.round = p.round; L.order = [0, 1, 2, 3, 4]; L.sentAt = 0; }
+        if (L.round !== p.round) { L.round = p.round; L.slots = [null, null, null, null, null]; L.sentAt = 0; }
+        var placed = L.slots.filter(function (x) { return x !== null; }).length;
         var sending = L.sentAt && v.now - L.sentAt < 4000;
-        return '<h1>' + (isRanker ? 'Your turn. Rank these honestly.' : 'How would ' + e(ranker.name) + ' rank these?') + '</h1>' +
-          '<p class="po-end top">Love</p><ol class="po-list">' + L.order.map(function (item, i) {
-            return '<li><b>' + (i + 1) + '</b><span>' + e(p.items[item]) + '</span><div class="po-move">' +
-              '<button aria-label="Move up" data-local="up" data-arg="' + i + '"' + (i === 0 ? ' disabled' : '') + '>\u25B2</button>' +
-              '<button aria-label="Move down" data-local="down" data-arg="' + i + '"' + (i === 4 ? ' disabled' : '') + '>\u25BC</button></div></li>';
-          }).join('') + '</ol><p class="po-end">Loathe</p>' +
-          '<button class="primary" data-local="lock"' + (sending ? ' disabled' : '') + '>' + (sending ? 'Sending…' : 'Lock it in') + '</button>';
+        var tray = [0, 1, 2, 3, 4].filter(function (i) { return L.slots.indexOf(i) < 0; });
+        return '<h1>' + (isRanker ? 'Your turn. Place these honestly.' : 'Where would ' + e(ranker.name) + ' place these?') + '</h1>' +
+          '<div class="po-slots">' + L.slots.map(function (item, pos) {
+            return '<div class="po-slot' + (item === null ? '' : ' full') + '" data-drop="' + pos + '"><span class="po-slotn"><b>' + (pos + 1) + '</b>' + LABELS[pos] + '</span>' +
+              (item === null ? '' : '<div class="po-chip" data-drag="s' + pos + '" data-local="unplace" data-arg="' + pos + '">' + tile(p.letters[item]) + '<span>' + e(p.items[item]) + '</span></div>') + '</div>';
+          }).join('') + '</div>' +
+          '<div class="po-tray" data-drop="tray">' + (tray.length ? tray.map(function (item) {
+            return '<div class="po-chip" data-drag="t' + item + '" data-local="place" data-arg="' + item + '">' + tile(p.letters[item]) + '<span>' + e(p.items[item]) + '</span></div>';
+          }).join('') : '<p class="muted">All placed. Tap a card to take it back.</p>') + '</div>' +
+          (tray.length ? '<p class="po-hint">Drag a card to a spot, or tap it to drop it in the next open one.</p>' : '') +
+          '<button class="primary" data-local="lock"' + (placed < 5 || sending ? ' disabled' : '') + '>' + (sending ? 'Sending…' : placed < 5 ? 'Place all 5 to lock in' : 'Lock it in') + '</button>';
       }
       var r = p.result, out = '';
-      if (p.phase === 'reveal') out = '<h1>Watch the TV.</h1><p class="muted">The answers are coming up one at a time.</p>';
+      if (p.phase === 'reveal') out = '<h1>Watch the TV.</h1><p class="muted">The answers are coming up one at a time.</p>' + board;
       else {
-        if (isRanker) out = '<h1>The room read ' + p.gain.team + ' of your 5.</h1>';
+        if (isRanker) out = '<h1>The room read ' + r.out.filter(function (o) { return o === 'team'; }).length + ' of your 5.</h1>';
         else if (r.guesses[me]) {
           out = '<h1>You got ' + r.per[me] + ' of 5.</h1><ol class="po-list done">' + r.guesses[me].map(function (item, pos) {
             var ok = item === r.actual[pos];
             return '<li class="' + (ok ? 'hit' : 'miss') + '"><b>' + (pos + 1) + '</b><span>' + e(p.items[item]) + '</span><em>' + (ok ? '\u2713' : '\u2717') + '</em></li>';
           }).join('') + '</ol>';
         } else out = '<h1>Round over.</h1>';
+        out += '<p class="po-gain">' + gainText(p.gain) + '</p>' + board;
         if (v.isBoss) out += '<button class="primary" data-act=\'{"type":"next"}\'>' + (p.winner ? 'See the final result' : 'Next round') + '</button>';
         else out += '<p class="muted">Waiting for the next round.</p>';
       }
       return out + addCard;
     },
     onLocal: function (v, name, arg, form) {
-      var L = v.local, i = Number(arg), t;
-      if (name === 'up' && i > 0) { t = L.order[i]; L.order[i] = L.order[i - 1]; L.order[i - 1] = t; }
-      else if (name === 'down' && i < 4) { t = L.order[i]; L.order[i] = L.order[i + 1]; L.order[i + 1] = t; }
-      else if (name === 'lock') { L.sentAt = Date.now(); return { type: 'rank', order: L.order.slice() }; }
+      var L = v.local, n = Number(arg), i;
+      if (name === 'place') { i = L.slots.indexOf(null); if (i >= 0 && L.slots.indexOf(n) < 0) L.slots[i] = n; }
+      else if (name === 'unplace') L.slots[n] = null;
+      else if (name === 'drop' && form) {
+        var fromSlot = arg.charAt(0) === 's', src = Number(arg.slice(1)), item = fromSlot ? L.slots[src] : src;
+        if (item === null || item === undefined) return;
+        if (form.to === 'tray') { if (fromSlot) L.slots[src] = null; }
+        else {
+          var to = Number(form.to), there = L.slots[to];
+          if (fromSlot) { L.slots[src] = there; L.slots[to] = item; }
+          else { L.slots[to] = item; }
+        }
+      }
+      else if (name === 'lock' && L.slots.indexOf(null) < 0) { L.sentAt = Date.now(); return { type: 'rank', order: L.slots.slice() }; }
       else if (name === 'addCard' && form) return { type: 'addCard', text: form.text };
     }
   });

@@ -15,6 +15,18 @@
  *                                    return an action object to send one
  *   <form data-local="name">        same, with the form fields as `form`
  *   data-sys='{"sys":"lobby"}'      leader/TV only: back to the game picker
+ *   data-drag="id" / data-drop="id" drag one onto the other; you get
+ *                                    onLocal(v, 'drop', dragId, {to: dropId})
+ *   <input data-input="name">       onLocal(v, name, value) on every change
+ *
+ * Extras every game can use:
+ *   ctx.spell / v.spell   the COUCH PARTY letter race for everyone-vs-The-Game
+ *                         games: fresh(), giveAny(board, 'team' | 'game'),
+ *                         done(board, side), html(board)
+ *   v.fact()              a rotating fun fact for waiting screens
+ *   ctx.humans            players who are not bots (use for lead roles)
+ *   botAct(ctx, botId)    return the action a bot should take now, or nothing
+ *   mount(root, v, api)   runs after each render, for canvases and the like
  */
 Party.registerGame({
   id: 'my-game',
