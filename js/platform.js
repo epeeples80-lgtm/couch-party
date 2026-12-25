@@ -117,12 +117,12 @@
   /* =====================================================================
    * HOST (the TV)
    * ===================================================================== */
-  var H = null, seen = {}, hostLocal = {}, hostUi = {}, botDue = {};
+  var H = null, seen = {}, hostLocal = {}, hostUi = {}, botDue = {}, privT = {}, lastSfx = 0, audio = null;
 
   function freshRoom() {
     return {
-      s: { code: newCode(), phase: 'lobby', gameId: gameOrder[0] || null, opts: {}, players: [], vip: null, game: null, run: 0 },
-      secret: null, at: Date.now()
+      s: { code: newCode(), phase: 'lobby', gameId: gameOrder[0] || null, opts: {}, players: [], vip: null, game: null, run: 0, champ: {}, sfx: null },
+      secret: null, priv: {}, keys: {}, at: Date.now()
     };
   }
   function defaultOpts(g) {
@@ -134,9 +134,12 @@
     var saved = load('cp-host');
     H = (saved && saved.s && Date.now() - saved.at < 8 * 3600e3) ? saved : freshRoom();
     if (!games[H.s.gameId]) { H.s.gameId = gameOrder[0] || null; H.s.phase = 'lobby'; H.s.game = null; }
-    if (H.s.phase === 'lobby') H.s.opts = defaultOpts(games[H.s.gameId]);
+    if (H.s.phase === 'lobby') H.s.opts = Object.assign(defaultOpts(games[H.s.gameId]), H.s.opts);
+    H.keys = H.keys || {}; H.priv = H.priv || {}; H.s.champ = H.s.champ || {};
+    lastSfx = H.s.sfx ? H.s.sfx.n : 0;
     H.s.players.forEach(function (p) { seen[p.id] = Date.now(); });
     hostConnect();
+    Object.keys(H.keys).forEach(ensurePriv);
     setInterval(heartbeat, 3000);
     setInterval(hostTick, 400);
   }
@@ -146,7 +149,22 @@
     transport = makeTransport(H.s.code, hostOnMsg, function (st) { conn = st; if (st === 'on') pushState(); render(); });
   }
   function pushState() { if (transport) transport.send({ t: 'state', s: H.s }); }
-  function commit() { H.at = Date.now(); save('cp-host', H); pushState(); render(); }
+  /* Private info: each phone listens on its own channel, named with a secret
+   * only that phone and the TV know. Roles and hidden cards go there, never
+   * into the shared state. */
+  function ensurePriv(pid) {
+    var k = H.keys[pid]; if (!k) return;
+    if (privT[pid] && privT[pid].k === k) return;
+    if (privT[pid]) privT[pid].t.close();
+    var o = privT[pid] = { k: k, on: false, last: '' };
+    o.t = makeTransport(H.s.code + '-' + k, function () { }, function (st) { o.on = st === 'on'; if (o.on) sendPriv(pid, true); });
+  }
+  function sendPriv(pid, force) {
+    var o = privT[pid]; if (!o || !o.on) return;
+    var d = { run: H.s.run, d: (H.priv && H.priv[pid]) || null }, js = JSON.stringify(d);
+    if (force || js !== o.last) { o.t.send({ t: 'priv', p: d }); o.last = js; }
+  }
+  function commit() { H.at = Date.now(); save('cp-host', H); pushState(); Object.keys(privT).forEach(function (id) { sendPriv(id); }); render(); }
   function heartbeat() {
     var changed = false, now = Date.now();
     H.s.players.forEach(function (p) {
@@ -154,16 +172,27 @@
       if (p.on !== on) { p.on = on; changed = true; }
     });
     if (changed) commit(); else pushState();
+    Object.keys(privT).forEach(function (id) { sendPriv(id, true); });
   }
+  function seated(s, g) { return s.players.filter(function (p) { return !(g && g.noBots && p.bot); }); }
   function hostCtx() {
+    var g = games[H.s.gameId];
     return {
-      pub: H.s.game, secret: H.secret, opts: H.s.opts, now: Date.now(),
-      players: H.s.players.map(function (p) { return { id: p.id, name: p.name, bot: !!p.bot }; }),
+      pub: H.s.game, secret: H.secret, priv: H.priv, opts: H.s.opts, now: Date.now(),
+      players: seated(H.s, g).map(function (p) { return { id: p.id, name: p.name, bot: !!p.bot }; }),
       humans: H.s.players.filter(function (p) { return !p.bot; }).map(function (p) { return { id: p.id, name: p.name }; }),
+      // Championship points that carry across games for the whole session.
+      award: function (pid, n) { if (String(pid).indexOf('bot-') !== 0 && n > 0) H.s.champ[pid] = (H.s.champ[pid] || 0) + n; },
+      awardRank: function (scores) {
+        var ids = H.s.players.filter(function (p) { return !p.bot && scores[p.id] != null; }).map(function (p) { return p.id; })
+          .sort(function (a, b) { return scores[b] - scores[a]; });
+        [3, 2, 1].forEach(function (n, i) { if (ids[i]) H.s.champ[ids[i]] = (H.s.champ[ids[i]] || 0) + n; });
+      },
+      sfx: function (k) { H.s.sfx = { k: k, n: (H.s.sfx ? H.s.sfx.n : 0) + 1 }; },
       isBoss: function (pid) { return pid === 'host' || pid === H.s.vip; },
       isBot: function (pid) { return H.s.players.some(function (p) { return p.id === pid && p.bot; }); },
       commit: commit, shuffle: shuffle, pick: pick, spell: spell,
-      toLobby: function () { H.s.phase = 'lobby'; H.s.game = null; H.secret = null; commit(); }
+      toLobby: function () { H.s.phase = 'lobby'; H.s.game = null; H.secret = null; H.priv = {}; commit(); }
     };
   }
   function hostTick() {
@@ -189,7 +218,10 @@
     if (m.t === 'hello') {
       var name = cleanName(m.name);
       if (!m.pid || !name || String(m.pid).indexOf('bot-') === 0) return;
+      H.kicked = H.kicked || {};
+      if (H.kicked[m.pid]) { if (m.again) delete H.kicked[m.pid]; else { transport.send({ t: 'nope', pid: m.pid, why: 'You were removed from this room.' }); return; } }
       seen[m.pid] = Date.now();
+      if (typeof m.k === 'string' && m.k.length >= 8 && m.k.length <= 40) { H.keys[m.pid] = m.k; ensurePriv(m.pid); }
       p = s.players.find(function (x) { return x.id === m.pid; });
       if (p) { p.name = name; p.on = true; }
       else {
@@ -232,13 +264,15 @@
       if (op && op.choices.some(function (c) { return c.v === a.v; })) { s.opts[a.id] = a.v; commit(); }
     } else if (a.sys === 'start' && s.phase === 'lobby') {
       g = games[s.gameId];
-      if (!g || s.players.length < (g.minPlayers || 2) || !s.players.some(function (x) { return !x.bot; })) return;
+      if (!g || seated(s, g).length < (g.minPlayers || 2) || !s.players.some(function (x) { return !x.bot; })) return;
       s.opts = Object.assign(defaultOpts(g), s.opts);
-      s.phase = 'play'; s.run++; s.game = {}; H.secret = {}; botDue = {};
-      g.setup(hostCtx());
-      commit();
+      if (g.howTo) { s.phase = 'intro'; commit(); } else beginGame(g);
+    } else if (a.sys === 'go' && s.phase === 'intro') {
+      beginGame(games[s.gameId]);
     } else if (a.sys === 'lobby') {
-      s.phase = 'lobby'; s.game = null; H.secret = null; commit();
+      s.phase = 'lobby'; s.game = null; H.secret = null; H.priv = {}; commit();
+    } else if (a.sys === 'resetchamp' && s.phase === 'lobby') {
+      s.champ = {}; commit();
     } else if (a.sys === 'addbot' && s.phase === 'lobby' && s.players.length < MAX_PLAYERS) {
       var taken = s.players.map(function (x) { return x.name; });
       var nm = BOT_NAMES.find(function (n) { return taken.indexOf(n) < 0; });
@@ -248,12 +282,33 @@
       var bots = s.players.filter(function (x) { return x.bot; });
       if (bots.length) removePlayer(bots[bots.length - 1].id);
     } else if (a.sys === 'kick' && pid === 'host' && s.phase === 'lobby') {
+      H.kicked = H.kicked || {}; H.kicked[a.pid] = 1;
+      transport.send({ t: 'nope', pid: a.pid, why: 'You were removed from this room.' });
       removePlayer(a.pid);
     } else if (a.sys === 'newroom' && pid === 'host') {
+      Object.keys(privT).forEach(function (id) { privT[id].t.close(); }); privT = {};
       H = freshRoom(); seen = {}; hostLocal = {}; save('cp-host', H); hostConnect(); render();
     }
   }
+  function beginGame(g) {
+    var s = H.s;
+    s.phase = 'play'; s.run++; s.game = {}; H.secret = {}; H.priv = {}; botDue = {};
+    g.setup(hostCtx());
+    commit();
+  }
   function hostSend(a) { hostOnMsg({ t: 'act', pid: 'host', a: a }); }
+  function beep(k) {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      var seq = { good: [523, 659, 784], bad: [220, 165], tick: [880], reveal: [392, 523], win: [523, 659, 784, 1047] }[k] || [660];
+      seq.forEach(function (f, i) {
+        var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.13;
+        o.type = k === 'bad' ? 'sawtooth' : 'triangle'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+        o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + 0.25);
+      });
+    } catch (e) { }
+  }
 
   /* ---------- shared rendering ---------- */
   var qrCache = {};
@@ -277,6 +332,13 @@
       pub: s.game, players: s.players, opts: s.opts, me: me, local: local,
       isHost: me === 'host', isBoss: me === 'host' || me === s.vip, esc: esc, chip: chip, now: Date.now(),
       spell: spell, fact: factHtml, confetti: confetti,
+      priv: me === 'host' ? null : (P.priv && P.priv.run === s.run ? P.priv.d : null),
+      // Ranked list of players by a score map. fmt turns a number into text.
+      rank: function (scores, fmt) {
+        return '<ol class="rank">' + s.players.filter(function (p) { return scores[p.id] != null; })
+          .sort(function (a, b) { return scores[b.id] - scores[a.id]; })
+          .map(function (p, i) { return '<li' + (i === 0 ? ' class="top"' : '') + '>' + chip(p) + '<b>' + esc(fmt ? fmt(scores[p.id]) : scores[p.id]) + '</b></li>'; }).join('') + '</ol>';
+      },
       player: function (id) { return s.players.find(function (p) { return p.id === id; }) || { id: id, name: 'Someone', color: '#999' }; }
     };
   }
@@ -293,13 +355,14 @@
       var gg = games[id];
       return '<button class="gamecard' + (id === s.gameId ? ' on' : '') + '" style="--g:' + esc(gg.color || '#ffb627') + '"' + sysBtn({ sys: 'pick', game: id }) + '>' +
         '<strong>' + esc(gg.name) + '</strong><span>' + esc(gg.tagline || '') + '</span>' +
-        (small ? '' : '<small>' + (gg.minPlayers || 2) + '+ players' + (gg.versus ? ' \u00b7 everyone vs The Game' : '') + '</small>') + '</button>';
+        (small ? '' : '<small>' + (gg.minPlayers || 2) + '+ players' + (gg.versus ? ' \u00b7 everyone vs The Game' : '') + (gg.noBots ? ' \u00b7 people only' : '') + '</small>') + '</button>';
     }).join('');
   }
   function startLabel(s, g) {
     var need = g ? (g.minPlayers || 2) : 2;
     if (!g) return { ok: false, text: 'Pick a game' };
-    if (s.players.length < need) return { ok: false, text: 'Need ' + (need - s.players.length) + ' more. Add a bot?' };
+    var have = seated(s, g).length;
+    if (have < need) return { ok: false, text: 'Need ' + (need - have) + ' more' + (g.noBots ? ' people' : '. Add a bot?') };
     return { ok: true, text: 'Start ' + g.name };
   }
   function hostHtml() {
@@ -309,18 +372,27 @@
       '<div class="tv-meta">' + connDot() +
       (s.phase === 'play' ? '<span class="joinhint">' + esc(g.name) + ' \u00b7 join at <b>' + esc(shortUrl) + '</b> code <b class="code-sm">' + esc(s.code) + '</b></span>' : '') +
       '<button class="ghost" data-ui="fs">Full screen</button></div></header>';
+    if (s.sfx && s.sfx.n !== lastSfx) { lastSfx = s.sfx.n; beep(s.sfx.k); }
+    if (s.phase === 'intro') {
+      return '<div class="tv">' + head + '<main class="stage intro" style="--g:' + esc(g.color || '#ffb627') + '"><p class="eyebrow">How to play</p><h1 class="introname">' + esc(g.name) + '</h1>' +
+        '<ol class="howto">' + g.howTo.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ol>' +
+        '<div class="po-actions"><button class="primary xl"' + sysBtn({ sys: 'go' }) + '>Everyone ready. Start</button>' +
+        '<button class="ghost"' + sysBtn({ sys: 'lobby' }) + '>Back</button></div></main></div>';
+    }
     if (s.phase === 'lobby') {
       var st = startLabel(s, g), bots = s.players.filter(function (p) { return p.bot; }).length;
+      var champ = Object.keys(s.champ).length ? '<div class="champ"><p class="eyebrow">Championship</p>' + view('host', hostLocal).rank(s.champ, function (n) { return n + ' pts'; }) +
+        '<button class="ghost"' + sysBtn({ sys: 'resetchamp' }) + '>Reset scores</button></div>' : '';
       return '<div class="tv">' + head + '<main class="lobby">' +
         '<section class="lobbyleft"><div class="joinbox"><div class="qr">' + qrSvg(url) + '</div>' +
         '<div class="joinsteps"><p class="eyebrow">Join on your phone</p>' +
         '<p class="step">Scan the code, or go to</p><p class="url">' + esc(shortUrl) + '</p>' +
-        '<p class="step">and enter</p><p class="code">' + esc(s.code) + '</p></div></div>' + factHtml() + '</section>' +
+        '<p class="step">and enter</p><p class="code">' + esc(s.code) + '</p></div></div>' + (champ || factHtml()) + '</section>' +
         '<section class="lobbyside"><div><p class="eyebrow">Players ' + s.players.length + '</p><div class="chips big">' +
         (s.players.length ? s.players.map(function (p) {
           return '<button class="chipbtn" title="Remove ' + esc(p.name) + '"' + sysBtn({ sys: 'kick', pid: p.id }) + '>' +
             chip(p, p.id === s.vip ? '<em>leader</em>' : p.bot ? '<em>bot</em>' : '') + '</button>';
-        }).join('') : '<p class="muted">Waiting for the first player. The first one in can run the game from their phone.</p>') +
+        }).join('') : '<p class="muted">Nobody yet. First one in gets to boss everyone around from their phone.</p>') +
         '</div><div class="botrow"><button class="ghost"' + sysBtn({ sys: 'addbot' }) + '>Add a bot player</button>' +
         (bots ? '<button class="ghost"' + sysBtn({ sys: 'rmbot' }) + '>Remove a bot</button>' : '') + '</div></div>' +
         '<div><p class="eyebrow">Game</p><div class="gamegrid">' + gameCards(s) + '</div>' + (g ? optionsHtml(s, g) : '') + '</div>' +
@@ -330,7 +402,7 @@
     }
     var body = '';
     try { body = g.renderHost(view('host', hostLocal)); } catch (e) { console.error(e); body = '<p class="muted">This game hit an error. Go back to the lobby and start again.</p>'; }
-    return '<div class="tv">' + head + '<main class="stage">' + body + '</main>' +
+    return '<div class="tv">' + head + '<main class="stage game-' + esc(g.id) + '" style="--g:' + esc(g.color || '#ffb627') + '">' + body + '</main>' +
       '<footer class="tv-foot"><div class="chips">' + s.players.map(function (p) { return chip(p); }).join('') + '</div>' +
       '<button class="ghost" data-ui="end">' + (hostUi.confirmEnd ? 'Click again to end this game' : 'Back to lobby') + '</button></footer></div>';
   }
@@ -341,32 +413,52 @@
   var P = null;
   function playInit(code) {
     var me = load('cp-player') || {};
-    if (!me.id) { me.id = rid(); save('cp-player', me); }
-    P = { id: me.id, name: cleanName(me.name), code: code, s: null, local: {}, run: null, joined: false, lastState: 0, since: Date.now(), nope: null, lastHello: 0 };
+    if (!me.id) me.id = rid();
+    if (!me.key) me.key = rid() + rid();
+    save('cp-player', me);
+    P = { key: me.key, priv: null, pt: null, id: me.id, name: cleanName(me.name), code: code, s: null, local: {}, run: null, joined: false, lastState: 0, since: Date.now(), nope: null, lastHello: 0 };
     if (P.name) playConnect();
     setInterval(function () {
       if (P.joined && transport && conn === 'on') transport.send({ t: 'ping', pid: P.id });
     }, 5000);
     setInterval(render, 1000);
-    document.addEventListener('visibilitychange', function () { if (!document.hidden && P.joined) hello(true); });
+    // The TV sends state every 3 seconds. If we hear nothing for 9, the connection is dead: rebuild it.
+    setInterval(function () {
+      if (!P.joined || document.hidden) return;
+      var quiet = Date.now() - Math.max(P.lastState, P.since);
+      if (quiet > 9000) playConnect();
+    }, 3000);
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden || !P.joined) return;
+      hello(true);
+      setTimeout(function () { if (Date.now() - P.lastState > 4000) playConnect(); }, 2500);
+    });
+    window.addEventListener('online', function () { if (P.joined) playConnect(); });
   }
   function hello(force) {
-    if (!transport || conn !== 'on') return;
+    if (!transport || conn !== 'on' || P.nope) return;
     if (!force && Date.now() - P.lastHello < 2500) return;
     P.lastHello = Date.now();
-    transport.send({ t: 'hello', pid: P.id, name: P.name });
+    transport.send({ t: 'hello', pid: P.id, name: P.name, k: P.key, again: !!P.again });
   }
   function playConnect() {
     P.joined = true; P.since = Date.now();
     if (transport) transport.close();
     transport = makeTransport(P.code, playOnMsg, function (st) { conn = st; if (st === 'on') hello(true); render(); });
+    if (P.pt) P.pt.close();
+    P.pt = makeTransport(P.code + '-' + P.key, function (m) { if (m && m.t === 'priv') { P.priv = m.p; render(); } }, function () { });
   }
   function playOnMsg(m) {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'nope' && m.pid === P.id) { P.nope = m.why; render(); return; }
     if (m.t !== 'state' || !m.s || m.s.code !== P.code) return;
-    P.s = m.s; P.lastState = Date.now(); P.nope = null;
-    if (P.run !== m.s.run) { P.run = m.s.run; P.local = {}; }
+    P.s = m.s; P.lastState = Date.now();
+    if (m.s.players.some(function (p) { return p.id === P.id; })) P.again = false;
+    if (P.run !== m.s.run) {
+      P.run = m.s.run;
+      var sv = load('cp-local');
+      P.local = (sv && sv.run === P.run && sv.code === P.code && sv.local) ? sv.local : {};
+    }
     if (!m.s.players.some(function (p) { return p.id === P.id; })) hello(false);
     render();
   }
@@ -380,24 +472,24 @@
         '<input id="nm" name="name" maxlength="14" autocomplete="off" autocapitalize="words" placeholder="Your name" required>' +
         '<button class="primary">Join room ' + esc(P.code) + '</button></form></main></div>';
     }
-    if (P.nope) return '<div class="phone">' + top + '<main class="ph-main"><h1>' + esc(P.nope) + '</h1><a class="btn ghost" href="' + esc(location.pathname) + '">Try another room</a></main></div>';
+    if (P.nope) return '<div class="phone">' + top + '<main class="ph-main"><h1>' + esc(P.nope) + '</h1><p class="muted">If that was a mistake, ask to be let back in.</p><button class="primary" data-ui="rejoin">Rejoin room ' + esc(P.code) + '</button><a class="btn ghost" href="' + esc(location.pathname) + '">Try another room</a></main></div>';
     var s = P.s, me = s && s.players.find(function (p) { return p.id === P.id; });
     if (!s || !me) {
       var late = Date.now() - P.since > 8000;
       return '<div class="phone">' + top + '<main class="ph-main"><h1>' + (late ? 'Can\u2019t find room ' + esc(P.code) : 'Finding the room…') + '</h1>' +
-        (late ? '<p class="muted">Check the code on the TV. The TV has to stay on the game page.</p><a class="btn ghost" href="' + esc(location.pathname) + '">Enter a different code</a>' : '<p class="muted">Hang tight.</p>') +
+        (late ? '<p class="muted">Check the code on the TV. The TV has to stay on the game page.</p><a class="btn ghost" href="' + esc(location.pathname) + '">Enter a different code</a>' : '<p class="muted">One sec.</p>') +
         '</main></div>';
     }
     var stale = Date.now() - P.lastState > 12000;
     var bar = '<header class="ph-head"><span class="mechip" style="--c:' + esc(me.color) + '"><b>' + esc(me.name.charAt(0).toUpperCase()) + '</b>' + esc(me.name) + '</span>' +
       '<span class="roomtag">Room ' + esc(s.code) + '</span></header>' +
-      (stale ? '<p class="banner">Lost the TV. Reconnecting…</p>' : '');
+      (stale ? '<p class="banner">Reconnecting to the TV…</p>' : '');
     var boss = s.vip === P.id, g = games[s.gameId];
     if (s.phase === 'lobby') {
       var st = startLabel(s, g), bots = s.players.filter(function (p) { return p.bot; }).length;
       var inner = '<h1>You\u2019re in, ' + esc(me.name) + '.</h1>';
       if (boss) {
-        inner += '<p class="muted">You\u2019re the leader. Pick the game and start when everyone is in.</p>' +
+        inner += '<p class="muted">You got here first, so you\u2019re in charge. Pick a game and start when everyone\u2019s in.</p>' +
           '<div class="stack">' + gameCards(s, true) + '</div>' + (g ? optionsHtml(s, g) : '') +
           '<div class="row"><button class="ghost grow"' + sysBtn({ sys: 'addbot' }) + '>Add a bot</button>' +
           (bots ? '<button class="ghost grow"' + sysBtn({ sys: 'rmbot' }) + '>Remove a bot</button>' : '') + '</div>' +
@@ -406,9 +498,15 @@
         var lead = s.players.find(function (p) { return p.id === s.vip; });
         inner += '<p class="muted">Up next: ' + esc(g ? g.name : 'a game') + '. ' + esc(lead ? lead.name : 'The leader') + ' starts it.</p>';
       }
-      inner += '<div class="chips">' + s.players.map(function (p) { return chip(p); }).join('') + '</div>' + factHtml() +
+      inner += '<div class="chips">' + s.players.map(function (p) { return chip(p); }).join('') + '</div>' +
+        (s.champ && s.champ[P.id] ? '<p class="muted">Your championship points: <b>' + s.champ[P.id] + '</b></p>' : '') + factHtml() +
         '<button class="ghost" data-ui="leave">Leave room</button>';
       return '<div class="phone">' + bar + '<main class="ph-main">' + inner + '</main></div>';
+    }
+    if (s.phase === 'intro') {
+      return '<div class="phone">' + bar + '<main class="ph-main"><p class="eyebrow">How to play</p><h1>' + esc(g.name) + '</h1>' +
+        '<ol class="howto">' + g.howTo.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ol>' +
+        (boss ? '<button class="primary"' + sysBtn({ sys: 'go' }) + '>Everyone ready. Start</button>' : '<p class="muted">Starting when everyone is ready.</p>') + '</main></div>';
     }
     var body = '';
     try { body = g.renderPlayer(view(P.id, P.local)); } catch (e) { console.error(e); body = '<p class="muted">Something went wrong on this screen. Watch the TV.</p>'; }
@@ -420,8 +518,8 @@
    * ===================================================================== */
   function homeHtml() {
     return '<div class="home"><h1 class="logo">' + esc(APP) + '</h1>' +
-      '<p class="lede">Party games on the big screen. Everyone plays from their phone.</p>' +
-      '<div class="homegrid"><section><h2>On the TV or laptop</h2><p class="muted">Open this page on the screen everyone can see.</p>' +
+      '<p class="lede">One TV. Everybody\u2019s phone. No app, no accounts, no excuses.</p>' +
+      '<div class="homegrid"><section><h2>On the TV or laptop</h2><p class="muted">Put this page on the biggest screen in the room.</p>' +
       '<a class="btn primary" href="#host">Host a room on this screen</a></section>' +
       '<section><h2>On your phone</h2><form data-ui="code" class="stack"><label for="rc" class="sr">Room code</label>' +
       '<input id="rc" name="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="Room code" required>' +
@@ -434,7 +532,7 @@
   function currentGame() { var s = mode === 'host' ? H.s : (P && P.s); return s && s.phase === 'play' ? games[s.gameId] : null; }
   function currentView() { return mode === 'host' ? view('host', hostLocal) : view(P.id, P.local); }
   var api = {
-    hold: function (b) { hold = !!b; if (!hold) render(); },
+    hold: function (b) { hold = !!b; if (!hold) { keepLocal(); render(); } },
     send: function (a) { send(a); }
   };
   function mount() {
@@ -454,15 +552,17 @@
       if (el) { el.value = keep.v; el.focus(); try { el.setSelectionRange(keep.s, keep.e); } catch (e) { } }
     }
     window.scrollTo(0, sc);
-    document.body.className = 'mode-' + mode;
+    var ts = mode === 'host' ? H.s : mode === 'play' ? P.s : null;
+    document.body.className = 'mode-' + mode + (ts && ts.phase !== 'lobby' && ts.gameId ? ' g-' + ts.gameId : '');
     mount();
   }
   function send(a) { if (mode === 'host') hostSend(a); else playSend(a); }
+  function keepLocal() { if (mode === 'play' && P && P.run != null) save('cp-local', { run: P.run, code: P.code, local: P.local }); }
   function localCall(name, arg, form) {
     var g = currentGame(); if (!g || !g.onLocal) return;
     var out = g.onLocal(currentView(), name, arg, form);
     if (out) send(out);
-    render(); mount();
+    keepLocal(); render(); mount();
   }
   var suppressClick = false;
   function onClick(e) {
@@ -478,6 +578,8 @@
     } else if (t.dataset.ui === 'end') {
       if (hostUi.confirmEnd) { hostUi.confirmEnd = false; hostSend({ sys: 'lobby' }); }
       else { hostUi.confirmEnd = true; setTimeout(function () { hostUi.confirmEnd = false; render(); }, 3500); render(); }
+    } else if (t.dataset.ui === 'rejoin') {
+      P.nope = null; P.again = true; hello(true); render();
     } else if (t.dataset.ui === 'leave') {
       transport.send({ t: 'leave', pid: P.id });
       location.href = location.pathname + (FORCE_LOCAL ? '?local=1' : '');
@@ -489,7 +591,7 @@
     var data = {}; new FormData(f).forEach(function (v, k) { data[k] = String(v); });
     if (f.dataset.ui === 'name') {
       var n = cleanName(data.name); if (!n) return;
-      P.name = n; save('cp-player', { id: P.id, name: n }); playConnect(); render();
+      P.name = n; save('cp-player', { id: P.id, name: n, key: P.key }); playConnect(); render();
     } else if (f.dataset.ui === 'code') {
       var c = data.code.toUpperCase().replace(/[^A-Z]/g, ''); if (c.length !== 4) return;
       location.href = location.pathname + '?room=' + c + (FORCE_LOCAL ? '&local=1' : '');
@@ -501,7 +603,7 @@
   // Sliders and other live inputs: tell the game without re-rendering.
   function onInput(e) {
     var t = e.target; if (!t.dataset || !t.dataset.input) return;
-    var g = currentGame(); if (g && g.onLocal) g.onLocal(currentView(), t.dataset.input, t.value);
+    var g = currentGame(); if (g && g.onLocal) { g.onLocal(currentView(), t.dataset.input, t.value); keepLocal(); }
   }
   /* Drag and drop: any [data-drag="id"] can be dropped on a [data-drop="id"].
    * The game gets onLocal(view, 'drop', dragId, {to: dropId}). */
