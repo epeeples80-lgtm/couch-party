@@ -12,7 +12,16 @@ The TV page is the game. Keep it open. If it gets refreshed, the room and the ga
 
 ## Games
 
-- **Pecking Order**: one player secretly ranks five things from love to loathe, everyone else guesses the order on their phone. Each spot the room gets right scores for the Team, each miss scores for the House.
+Three of the four are everyone against The Game: win letters to spell COUCH PARTY before The Game does.
+
+- **Pecking Order**: one player secretly places five cards from love to loathe, everyone else guesses the order. Each card carries a letter. Right spot: the Team wins it. Miss: The Game takes it.
+- **Great Minds**: everyone writes a one-word clue for a secret word, matching clues cancel out, one player guesses.
+- **Dial It In**: one player gives a clue for a hidden target between two opposites, everyone else slides a dial to find it.
+- **Sketchy Telephone**: draw a prompt, pass it on, guess the drawing, draw the guess. No score.
+
+Short a player? Add a bot from the lobby. Bots are simple scripted players that fill a seat. They never take the lead role.
+
+Waiting screens show fun facts from around the United States. Edit the list in `js/facts.js`.
 
 ## Add a game
 
