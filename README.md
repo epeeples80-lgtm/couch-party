@@ -19,6 +19,13 @@ Three of the four are everyone against The Game: win letters to spell COUCH PART
 - **Dial It In**: one player gives a clue for a hidden target between two opposites, everyone else slides a dial to find it.
 - **Sketchy Telephone**: draw a prompt, pass it on, guess the drawing, draw the guess. No score.
 
+- **Higher or Lower**: we show a wrong estimate, you call the real number higher or lower. Go Bold to double up.
+- **The Impostor**: everyone gets the secret subject except one faker. Clues out loud, then vote. People only.
+- **The Heist**: secretly claim your share of the vault. Ask for too much between you and nobody gets paid.
+- **Survival Committee**: a ridiculous emergency, a private rumor each, and a vote on what to bring.
+
+Competitive games pay championship points (3, 2, 1) that carry across the whole session and show in the lobby.
+
 Short a player? Add a bot from the lobby. Bots are simple scripted players that fill a seat. They never take the lead role.
 
 Waiting screens show fun facts from around the United States. Edit the list in `js/facts.js`.
@@ -29,6 +36,10 @@ Waiting screens show fun facts from around the United States. Edit the list in `
 2. Add `<script src="games/your-file.js"></script>` under the other game in `index.html`.
 
 It shows up in the lobby. The template explains the whole API: the TV owns the state, phones send actions, and each game supplies one render function for the TV and one for phones.
+
+## Refreshing and stepping away
+
+Phones remember who they are. Refresh, lock the screen or answer a text, then come back and you are in the same seat with your cards where you left them. The TV can be refreshed mid-game too.
 
 ## How it syncs
 
