@@ -43,7 +43,7 @@
   }
   function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
   function joinUrl(code) {
-    return location.origin + location.pathname + '?room=' + code + (FORCE_LOCAL ? '&local=1' : '');
+    return location.origin + location.pathname + '?room=' + code + (FORCE_LOCAL ? '&local=1' : '') + (params.has('all') ? '&all=1' : '');
   }
   function isLocal() { return FORCE_LOCAL || !window.supabase || !CFG.supabaseUrl || !CFG.supabaseKey; }
 
@@ -389,7 +389,7 @@
   // Everything a table needs to decide whether to play this one.
   function gameInfo(g) {
     if (!g) return '';
-    var bits = [(g.minPlayers || 2) + '+ players', g.time || '', g.kind || (g.versus ? 'Everyone vs The Game' : ''), g.noBots ? 'People only' : 'Bots can fill in'].filter(Boolean);
+    var bits = [(g.minPlayers || 2) + '+ players', g.time || '', g.kind || (g.versus ? 'Everyone vs The Game' : ''), g.noBots ? 'Human players only (except bot test)' : 'Bots can fill seats'].filter(Boolean);
     return '<div class="ginfo" style="--g:' + esc(g.color || '#ffb627') + '"><h2>' + esc(g.name) + '</h2><p class="gtag">' + esc(g.tagline || '') + '</p>' +
       '<p class="gmeta">' + bits.map(esc).join(' \u00b7 ') + '</p>' + (g.howTo ? '<ol class="howto">' + g.howTo.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ol>' : '') + '</div>';
   }
@@ -397,7 +397,7 @@
     var need = g ? (g.minPlayers || 2) : 2;
     if (!g) return { ok: false, text: 'Pick a game' };
     var have = seated(s, g).length;
-    if (have < need) return { ok: false, text: 'Need ' + (need - have) + ' more' + (g.noBots ? ' people' : '. Add a bot?') };
+    if (have < need) return { ok: false, text: 'Need ' + (need - have) + ' more ' + (g.noBots ? 'human ' : '') + ((need - have) === 1 ? 'player' : 'players') };
     return { ok: true, text: 'Start ' + g.name };
   }
   function hostHtml() {
@@ -412,7 +412,7 @@
     if (s.phase === 'intro') {
       return '<div class="tv">' + head + '<main class="stage intro" style="--g:' + esc(g.color || '#ffb627') + '"><p class="eyebrow">How to play</p><h1 class="introname">' + esc(g.name) + '</h1>' +
         '<ol class="howto">' + g.howTo.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ol>' +
-        '<div class="po-actions"><button class="primary xl"' + sysBtn({ sys: 'go' }) + '>Everyone ready. Start</button>' +
+        '<div class="po-actions"><button class="primary xl"' + sysBtn({ sys: 'go' }) + '>Start game</button>' +
         '<button class="ghost"' + sysBtn({ sys: 'lobby' }) + '>Back</button></div></main></div>';
     }
     if (s.phase === 'lobby') {
@@ -422,17 +422,17 @@
       return '<div class="tv">' + head + '<main class="lobby">' +
         '<section class="lobbyleft"><div class="joinbox"><div class="qr">' + qrSvg(url) + '</div>' +
         '<div class="joinsteps"><p class="eyebrow">Join on your phone</p>' +
-        '<p class="step">Scan the code, or go to</p><p class="url">' + esc(shortUrl) + '</p>' +
+        '<p class="step">Scan the QR code, or open</p><p class="url">' + esc(shortUrl) + '</p>' +
         '<p class="step">and enter</p><p class="code">' + esc(s.code) + '</p></div></div>' + (champ || factHtml()) + '</section>' +
         '<section class="lobbyside"><div><p class="eyebrow">Players ' + s.players.length + '</p><div class="chips big">' +
         (s.players.length ? s.players.map(function (p) {
           return '<button class="chipbtn" title="Remove ' + esc(p.name) + '"' + sysBtn({ sys: 'kick', pid: p.id }) + '>' +
             chip(p, p.id === s.vip ? '<em>leader</em>' : p.bot ? '<em>bot</em>' : '') + '</button>';
-        }).join('') : '<p class="muted">Nobody yet. First one in gets to boss everyone around from their phone.</p>') +
-        '</div><div class="botrow"><button class="ghost"' + sysBtn({ sys: 'addbot' }) + '>Add a bot player</button>' +
-        (bots ? '<button class="ghost"' + sysBtn({ sys: 'rmbot' }) + '>Remove a bot</button>' : '') + '</div></div>' +
+        }).join('') : '<p class="muted">Waiting for players. The first to join becomes the room leader and can start games from their phone.</p>') +
+        '</div><div class="botrow"><button class="ghost"' + sysBtn({ sys: 'addbot' }) + '>Add bot</button>' +
+        (bots ? '<button class="ghost"' + sysBtn({ sys: 'rmbot' }) + '>Remove bot</button>' : '') + '</div></div>' +
         '<div><p class="eyebrow">Games \u00b7 tap one to see how it plays</p><div class="gamegrid">' + gameCards(s) + '</div></div>' + (g ? optionsHtml(s, g) : '') +
-        (autoMode() ? '<p class="botnote">Bot test mode: no people in the room, so the bots will play this game by themselves.</p>' : '') +
+        (autoMode() ? '<p class="botnote">Bot test mode: watch a full simulated game. Bots do not test fun or difficulty.</p>' : '') +
         '<div class="startrow"><button class="primary xl"' + sysBtn({ sys: 'start' }) + (st.ok ? '' : ' disabled') + '>' + esc(st.text) + '</button>' +
         '<button class="ghost"' + sysBtn({ sys: 'newroom' }) + '>New room code</button></div>' + gameInfo(g) +
         '</section></main></div>';
@@ -440,7 +440,7 @@
     var body = '';
     try { body = g.renderHost(view('host', hostLocal)); } catch (e) { console.error(e); body = '<p class="muted">This game hit an error. Go back to the lobby and start again.</p>'; }
     return '<div class="tv">' + head + '<main class="stage game-' + esc(g.id) + '" style="--g:' + esc(g.color || '#ffb627') + '">' + body + '</main>' +
-      (autoMode() ? '<p class="botnote">Bot test mode. The bots are playing by themselves.</p>' : '') + '<footer class="tv-foot"><div class="chips">' + s.players.map(function (p) { return chip(p); }).join('') + '</div>' +
+      (autoMode() ? '<p class="botnote">Automated test: bots are playing every role.</p>' : '') + '<footer class="tv-foot"><div class="chips">' + s.players.map(function (p) { return chip(p); }).join('') + '</div>' +
       '<button class="ghost" data-ui="end">' + (hostUi.confirmEnd ? 'Click again to end this game' : 'Back to lobby') + '</button></footer></div>';
   }
 
@@ -514,7 +514,7 @@
     if (!s || !me) {
       var late = Date.now() - P.since > 8000;
       return '<div class="phone">' + top + '<main class="ph-main"><h1>' + (late ? 'Can\u2019t find room ' + esc(P.code) : 'Finding the room…') + '</h1>' +
-        (late ? '<p class="muted">Check the code on the TV. The TV has to stay on the game page.</p><a class="btn ghost" href="' + esc(location.pathname) + '">Enter a different code</a>' : '<p class="muted">One sec.</p>') +
+        (late ? '<p class="muted">Check the TV\u2019s four-letter room code. Keep the host screen open.</p><a class="btn ghost" href="' + esc(location.pathname) + '">Enter a different code</a>' : '<p class="muted">Connecting to the host screen...</p>') +
         '</main></div>';
     }
     var stale = Date.now() - P.lastState > 12000;
@@ -526,10 +526,10 @@
       var st = startLabel(s, g), bots = s.players.filter(function (p) { return p.bot; }).length;
       var inner = '<h1>You\u2019re in, ' + esc(me.name) + '.</h1>';
       if (boss) {
-        inner += '<p class="muted">You got here first, so you\u2019re in charge. Pick a game and start when everyone\u2019s in.</p>' +
+        inner += '<p class="muted">You\u2019re the room leader. Pick a game and start when everyone has joined.</p>' +
           '<div class="gamegrid ph">' + gameCards(s) + '</div>' + gameInfo(g) + (g ? optionsHtml(s, g) : '') +
           '<div class="row"><button class="ghost grow"' + sysBtn({ sys: 'addbot' }) + '>Add a bot</button>' +
-          (bots ? '<button class="ghost grow"' + sysBtn({ sys: 'rmbot' }) + '>Remove a bot</button>' : '') + '</div>' +
+          (bots ? '<button class="ghost grow"' + sysBtn({ sys: 'rmbot' }) + '>Remove bot</button>' : '') + '</div>' +
           '<button class="primary"' + sysBtn({ sys: 'start' }) + (st.ok ? '' : ' disabled') + '>' + esc(st.text) + '</button>';
       } else {
         var lead = s.players.find(function (p) { return p.id === s.vip; });
@@ -543,10 +543,10 @@
     if (s.phase === 'intro') {
       return '<div class="phone">' + bar + '<main class="ph-main"><p class="eyebrow">How to play</p><h1>' + esc(g.name) + '</h1>' +
         '<ol class="howto">' + g.howTo.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ol>' +
-        (boss ? '<button class="primary"' + sysBtn({ sys: 'go' }) + '>Everyone ready. Start</button>' : '<p class="muted">Starting when everyone is ready.</p>') + '</main></div>';
+        (boss ? '<button class="primary"' + sysBtn({ sys: 'go' }) + '>Start game</button>' : '<p class="muted">The room leader will start the game.</p>') + '</main></div>';
     }
     var body = '';
-    try { body = g.renderPlayer(view(P.id, P.local)); } catch (e) { console.error(e); body = '<p class="muted">Something went wrong on this screen. Watch the TV.</p>'; }
+    try { body = g.renderPlayer(view(P.id, P.local)); } catch (e) { console.error(e); body = '<p class="muted">Your phone hit an error. Refresh to reconnect to your seat.</p>'; }
     return '<div class="phone">' + bar + '<main class="ph-main">' + body + '</main></div>';
   }
 
@@ -555,8 +555,8 @@
    * ===================================================================== */
   function homeHtml() {
     return '<div class="home"><h1 class="logo">' + esc(APP) + '</h1>' +
-      '<p class="lede">One TV. Everybody\u2019s phone. No app, no accounts, no excuses.</p>' +
-      '<div class="homegrid"><section><h2>On the TV or laptop</h2><p class="muted">Put this page on the biggest screen in the room.</p>' +
+      '<p class="lede">One TV. Everybody\u2019s phone. No downloads. No accounts. Just pick a game.</p>' +
+      '<div class="homegrid"><section><h2>On the TV or laptop</h2><p class="muted">Open a room on the shared screen everyone can see.</p>' +
       '<a class="btn primary" href="#host">Host a room on this screen</a></section>' +
       '<section><h2>On your phone</h2><form data-ui="code" class="stack"><label for="rc" class="sr">Room code</label>' +
       '<input id="rc" name="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="Room code" required>' +
@@ -694,6 +694,7 @@
   window.Party = {
     registerGame: function (def) {
       if (!def || !def.id) return;
+      if ((CFG.shelved || []).indexOf(def.id) >= 0 && !params.has('all')) return;   // shelved: still in the code, not in the lobby
       if (!games[def.id]) gameOrder.push(def.id);
       games[def.id] = def;
       if (started) render();
