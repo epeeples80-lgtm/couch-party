@@ -104,7 +104,7 @@
   }
 
   Party.registerGame({
-    id: 'higher-lower',
+    id: 'higher-lower', time: '10 min', kind: 'Every player for themselves',
     name: 'Higher or Lower',
     color: '#ff6b5e',
     tagline: 'We guess a number. You say whether the truth is higher or lower. Go Bold if you dare.',

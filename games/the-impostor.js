@@ -50,7 +50,7 @@
   }
 
   Party.registerGame({
-    id: 'the-impostor',
+    id: 'the-impostor', time: '5 min a round', kind: 'Find the faker',
     name: 'The Impostor',
     color: '#a694ff',
     noBots: true,

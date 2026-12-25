@@ -73,7 +73,8 @@
   }
 
   Party.registerGame({
-    id: 'great-minds',
+    id: 'great-minds', time: '15 min', kind: 'Everyone vs The Game',
+    howTo: ['One of you is the Guesser. Everyone else sees a secret word.', 'Write a one-word clue. If two people write the same clue, both get wiped out.', 'The Guesser sees whatever clues survive and gets one guess.', 'Right guesses win a letter. Wrong ones give The Game a letter. Spell COUCH PARTY first.'],
     name: 'Great Minds',
     color: '#4fd6a8',
     versus: true,

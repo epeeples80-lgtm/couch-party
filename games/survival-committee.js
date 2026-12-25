@@ -121,7 +121,7 @@
   }
 
   Party.registerGame({
-    id: 'survival-committee',
+    id: 'survival-committee', time: '15 min', kind: 'Co-op',
     name: 'Survival Committee',
     color: '#b7e04a',
     tagline: 'A ridiculous emergency, too much stuff, and a vote. Argue about what to bring.',

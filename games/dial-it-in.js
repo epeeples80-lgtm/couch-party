@@ -70,7 +70,8 @@
   function verdict(d) { return d <= 6 ? 'Dead on.' : d <= 14 ? 'Close.' : d <= 24 ? 'Not quite.' : 'Way off.'; }
 
   Party.registerGame({
-    id: 'dial-it-in',
+    id: 'dial-it-in', time: '15 min', kind: 'Everyone vs The Game',
+    howTo: ['A dial runs between two opposites, like Underrated and Overrated.', 'One of you sees a hidden target on the dial and gives a clue that belongs at that spot.', 'Everyone else drags their own needle to where they think the target is.', 'The room\u2019s average is the answer. Dead on wins two letters, close wins one, way off gives The Game one.'],
     name: 'Dial It In',
     color: '#6cb8ff',
     versus: true,

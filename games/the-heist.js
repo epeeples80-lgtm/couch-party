@@ -41,7 +41,7 @@
   }
 
   Party.registerGame({
-    id: 'the-heist',
+    id: 'the-heist', time: '15 min', kind: 'Bluffing and greed',
     name: 'The Heist',
     color: '#ffd97a',
     tagline: 'Split the loot. Ask for too much between you and everybody leaves with nothing.',

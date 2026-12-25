@@ -91,7 +91,8 @@
   }
 
   Party.registerGame({
-    id: 'pecking-order',
+    id: 'pecking-order', time: '15 min', kind: 'Everyone vs The Game',
+    howTo: ['One of you is the Ranker. Five cards appear, each with a letter on it.', 'The Ranker secretly places the cards from Love to Loathe. Everyone else places them the way they think the Ranker did.', 'Your guesses are blended into one answer for the room.', 'Each card the room gets right wins its letter. Spell COUCH PARTY before The Game does.'],
     name: 'Pecking Order',
     color: '#ffb627',
     versus: true,
@@ -206,7 +207,7 @@
       var p = v.pub, e = v.esc, L = v.local, me = v.me, ranker = v.player(p.ranker);
       var isRanker = me === p.ranker, isGuesser = p.guessers.indexOf(me) >= 0;
       var board = v.spell.html(p.board);
-      var addCard = '<form class="po-add" data-local="addCard"><label for="po-new">Add your own card to the deck</label>' +
+      var addCard = '<form class="po-add" data-extra="1" data-local="addCard"><label for="po-new">Add your own card to the deck</label>' +
         '<div class="row"><input id="po-new" name="text" maxlength="40" autocomplete="off" placeholder="Uncle Ray\u2019s chili" required>' +
         '<button class="ghost">Add</button></div>' + (p.custom ? '<small>' + p.custom + ' homemade cards in the deck</small>' : '') + '</form>';
       if (p.phase === 'over') {
@@ -226,7 +227,7 @@
         return '<h1>' + (isRanker ? 'Your turn. Place these honestly.' : 'Where would ' + e(ranker.name) + ' place these?') + '</h1>' +
           '<div class="po-slots">' + L.slots.map(function (item, pos) {
             return '<div class="po-slot' + (item === null ? '' : ' full') + '" data-drop="' + pos + '"><span class="po-slotn"><b>' + (pos + 1) + '</b>' + LABELS[pos] + '</span>' +
-              (item === null ? '' : '<div class="po-chip" data-drag="s' + pos + '" data-local="unplace" data-arg="' + pos + '">' + tile(p.letters[item]) + '<span>' + e(p.items[item]) + '</span></div>') + '</div>';
+              (item === null ? '' : '<div class="po-chip" data-drag="s' + pos + '" data-undo="1" data-local="unplace" data-arg="' + pos + '">' + tile(p.letters[item]) + '<span>' + e(p.items[item]) + '</span></div>') + '</div>';
           }).join('') + '</div>' +
           '<div class="po-tray" data-drop="tray">' + (tray.length ? tray.map(function (item) {
             return '<div class="po-chip" data-drag="t' + item + '" data-local="place" data-arg="' + item + '">' + tile(p.letters[item]) + '<span>' + e(p.items[item]) + '</span></div>';

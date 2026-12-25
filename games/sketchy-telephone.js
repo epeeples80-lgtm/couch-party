@@ -81,7 +81,8 @@
   }
 
   Party.registerGame({
-    id: 'sketchy-telephone',
+    id: 'sketchy-telephone', time: '15 min', kind: 'No score, just chaos',
+    howTo: ['Everyone gets a secret prompt and draws it on their phone.', 'Your drawing goes to the next person, who writes what they think it is.', 'That guess goes to someone else to draw. And so on.', 'At the end the TV walks through each chain so you can watch it fall apart.'],
     name: 'Sketchy Telephone',
     color: '#f58cd0',
     tagline: 'Draw it, pass it, guess it, draw the guess. Watch the idea fall apart.',
