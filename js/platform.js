@@ -297,18 +297,7 @@
     commit();
   }
   function hostSend(a) { hostOnMsg({ t: 'act', pid: 'host', a: a }); }
-  function beep(k) {
-    try {
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-      var seq = { good: [523, 659, 784], bad: [220, 165], tick: [880], reveal: [392, 523], win: [523, 659, 784, 1047] }[k] || [660];
-      seq.forEach(function (f, i) {
-        var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.13;
-        o.type = k === 'bad' ? 'sawtooth' : 'triangle'; o.frequency.value = f;
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
-        o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + 0.25);
-      });
-    } catch (e) { }
-  }
+  function beep(k) { if (window.PartyAudio) PartyAudio.sting(k); }
 
   /* ---------- shared rendering ---------- */
   var qrCache = {};
@@ -371,8 +360,9 @@
     var head = '<header class="tv-head"><div class="brand">' + esc(APP) + '</div>' +
       '<div class="tv-meta">' + connDot() +
       (s.phase === 'play' ? '<span class="joinhint">' + esc(g.name) + ' \u00b7 join at <b>' + esc(shortUrl) + '</b> code <b class="code-sm">' + esc(s.code) + '</b></span>' : '') +
-      '<button class="ghost" data-ui="fs">Full screen</button></div></header>';
+      '<button class="ghost" data-ui="music">Music: ' + (window.PartyAudio && PartyAudio.musicOn() ? 'on' : 'off') + '</button><button class="ghost" data-ui="fs">Full screen</button></div></header>';
     if (s.sfx && s.sfx.n !== lastSfx) { lastSfx = s.sfx.n; beep(s.sfx.k); }
+    if (window.PartyAudio) PartyAudio.music(s.phase === 'lobby' ? 'lobby' : s.gameId);
     if (s.phase === 'intro') {
       return '<div class="tv">' + head + '<main class="stage intro" style="--g:' + esc(g.color || '#ffb627') + '"><p class="eyebrow">How to play</p><h1 class="introname">' + esc(g.name) + '</h1>' +
         '<ol class="howto">' + g.howTo.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ol>' +
@@ -569,10 +559,12 @@
     if (suppressClick) return;
     var t = e.target.closest('[data-sys],[data-act],[data-local],[data-ui]');
     if (!t || t.disabled || t.tagName === 'FORM') return;
+    if (window.PartyAudio) { PartyAudio.unlock(); PartyAudio.ui(t.dataset.ui === 'end' || t.dataset.ui === 'leave' ? 'back' : t.classList.contains('primary') ? 'ok' : t.dataset.local === 'place' || t.dataset.local === 'unplace' ? 'pop' : 'tap'); }
     if (mode === 'host' && navigator.wakeLock && !hostUi.wake) { hostUi.wake = true; navigator.wakeLock.request('screen').catch(function () { }); }
     if (t.dataset.sys) { try { send(JSON.parse(t.dataset.sys)); } catch (err) { } }
     else if (t.dataset.act) { try { send(JSON.parse(t.dataset.act)); } catch (err) { } }
     else if (t.dataset.local) localCall(t.dataset.local, t.dataset.arg);
+    else if (t.dataset.ui === 'music') { PartyAudio.toggleMusic(); lastHtml = null; render(); }
     else if (t.dataset.ui === 'fs') {
       if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () { });
     } else if (t.dataset.ui === 'end') {
@@ -588,6 +580,7 @@
   function onSubmit(e) {
     var f = e.target; if (!f.dataset) return;
     e.preventDefault();
+    if (window.PartyAudio) { PartyAudio.unlock(); PartyAudio.ui('ok'); }
     var data = {}; new FormData(f).forEach(function (v, k) { data[k] = String(v); });
     if (f.dataset.ui === 'name') {
       var n = cleanName(data.name); if (!n) return;
@@ -638,6 +631,7 @@
     d.ghost.remove(); d.el.classList.remove('dragging'); if (d.over) d.over.classList.remove('over');
     hold = false; suppressClick = true; setTimeout(function () { suppressClick = false; }, 60);
     var under = document.elementFromPoint(e.clientX, e.clientY), t = under && under.closest('[data-drop]');
+    if (window.PartyAudio) PartyAudio.ui(t ? 'pop' : 'no');
     if (t) localCall('drop', d.id, { to: t.dataset.drop }); else render();
   }
   function route() {
