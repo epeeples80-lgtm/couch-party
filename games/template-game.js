@@ -27,6 +27,28 @@
  *   ctx.humans            players who are not bots (use for lead roles)
  *   botAct(ctx, botId)    return the action a bot should take now, or nothing
  *   mount(root, v, api)   runs after each render, for canvases and the like
+ *
+ * Private info:
+ *   ctx.priv[playerId] = {...}   on the TV. It is encrypted and sent to that one phone, where it
+ *                                shows up as v.priv. Use it for roles, hands and hidden answers.
+ *                                Anything in ctx.pub is visible to every phone, so keep secrets out of it.
+ *   v.secret                     on the TV's render only: ctx.secret, for things the big screen
+ *                                shows that phones never need to receive.
+ *
+ * Time and tension:
+ *   ctx.now / v.now / Party.now()   the TV's clock on every device. Use these, never Date.now(),
+ *                                   so a countdown ends at the same moment on every screen.
+ *   <b data-clock="1735000000000"></b>                  seconds left, kept up to date for you
+ *   <i data-bar="1735000000000" data-span="60000"></i>  a bar that shrinks to nothing
+ *   ctx.heat(0 | 1 | 2)             tell the music how tense things are: calm, normal, racing
+ *
+ * More button attributes:
+ *   data-fast     fire on touch-down instead of on release. For anything tapped fast and often.
+ *   data-extra    on a container: optional controls that test bots should leave alone.
+ *
+ * Never trust an action. Phones can send anything, so in onAction check the type of every field,
+ * check the phase, check that this player is allowed to do this now, and cap the length of text.
+ * Run "node tools/fuzz.js ." after you change a game: it attacks every game and reports what broke.
  */
 Party.registerGame({
   id: 'my-game',

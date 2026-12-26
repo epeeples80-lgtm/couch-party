@@ -9,11 +9,11 @@
   'use strict';
 
   var SUBJECTS = {
-    Places: ['Airport', 'Waffle House', 'Dentist office', 'Bowling alley', 'Gas station', 'Church potluck', 'The DMV', 'Beach', 'Hardware store', 'High school gym', 'Drive-thru', 'Hospital waiting room'],
+    Places: ['Airport', 'Waffle House', 'Dentist’s office', 'Bowling alley', 'Gas station', 'Church potluck', 'The DMV', 'Beach', 'Hardware store', 'High school gym', 'Drive-thru', 'Hospital waiting room'],
     Food: ['Biscuits and gravy', 'Sushi', 'Corn dog', 'Fruitcake', 'Deviled eggs', 'Banana pudding', 'Hot wings', 'Grits', 'Pecan pie', 'Leftover pizza', 'Boiled peanuts', 'Mac and cheese'],
     'Things at home': ['Junk drawer', 'Air fryer', 'Remote control', 'Ceiling fan', 'Garage fridge', 'Doorbell camera', 'Recliner', 'Crockpot', 'Guest towels', 'Smoke detector', 'Leaf blower', 'Christmas tree'],
     Activities: ['Tailgating', 'Karaoke', 'Jury duty', 'Fishing', 'Moving day', 'Yard sale', 'Road trip', 'Wedding reception', 'Black Friday shopping', 'Camping', 'Family photo', 'Mowing the lawn'],
-    Jobs: ['Lifeguard', 'Substitute teacher', 'Tow truck driver', 'Wedding DJ', 'Mall Santa', 'Referee', 'Hairdresser', 'Mail carrier', 'Youth pastor', 'Flight attendant', 'Plumber', 'Weatherman'],
+    Jobs: ['Lifeguard', 'Substitute teacher', 'Tow truck driver', 'Wedding DJ', 'Mall Santa', 'Referee', 'Hairdresser', 'Mail carrier', 'Youth pastor', 'Flight attendant', 'Plumber', 'Weather forecaster'],
     Animals: ['Possum', 'Rooster', 'Alligator', 'Goat', 'Raccoon', 'Hound dog', 'Peacock', 'Mosquito', 'Armadillo', 'Squirrel', 'Catfish', 'Mule'],
     "Celebrations": ["Surprise party","Graduation","Baby shower","Family reunion","Housewarming","Birthday dinner","Anniversary","New Year celebration","Retirement party","Costume party","School dance","Cookout"],
     "Everyday problems": ["Flat tire","Forgotten password","Lost keys","Dead phone","Missed flight","Laundry mishap","Slow internet","Wrong delivery","Burned dinner","Broken zipper","Spilled drink","Power outage"],
@@ -63,8 +63,8 @@
     howTo: [
       "Your phone shows the secret subject or tells you that you're the Impostor. Impostors get its category, not the answer.",
       "Take turns giving one short clue aloud. Do not say the subject. Impostors must bluff their way through.",
-      "Discuss suspicious clues, then vote privately. Only a uniquely highest vote for the Impostor counts as catching them.",
-      "Correct voters earn 2 points. An uncaught Impostor earns 3; a caught one earns 2 if they guess the subject from the options."
+      "Discuss the clues, then vote privately. To catch the Impostor, they must get more votes than anyone else. A tie lets them escape.",
+      "Vote for the real Impostor to earn 2 points, even if the group misses. Impostor: earn 3 for escaping, or 2 for correctly guessing the subject after being caught."
     ],
 
     setup: function (ctx) {

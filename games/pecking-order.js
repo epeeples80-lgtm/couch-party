@@ -11,11 +11,11 @@
 
   var DECK = [
     'A nap on the couch', 'Cold pizza for breakfast', 'Parallel parking', 'Group texts', 'The smell of rain',
-    'Karaoke night', 'Folding fitted sheets', 'A full tank of gas', 'Sock with a hole in it', 'Road trip snacks',
+    'Karaoke night', 'Folding fitted sheets', 'A full tank of gas', 'A sock with a hole in it', 'Road trip snacks',
     'Assembling furniture', 'Free samples', 'The DMV', 'Fresh sheets', 'Reply-all emails',
     'Bubble wrap', 'A dog in a sweater', 'Stepping on a Lego', 'Brunch', 'Being early',
     'Camping in the rain', 'A perfectly ripe avocado', 'Robocalls', 'Thunderstorms at night', 'Waiting rooms',
-    'Mowing the lawn', 'Surprise parties', 'Leftovers', 'Small talk in elevators', 'A new pair of socks',
+    'Mowing the lawn', 'Surprise parties', 'Leftovers', 'Small talk in elevators', 'A hotel room with blackout curtains',
     'Pineapple on pizza', 'Airport security', 'A handwritten letter', 'Glitter', 'The middle seat',
     'Sweet tea', 'Monday mornings', 'A long hot shower', 'Jury duty', 'Finding money in an old coat',
     'Board game night', 'Speed bumps', 'Bacon', 'Decaf coffee', 'Flip flops',
@@ -29,7 +29,7 @@
     'Slow walkers', 'Snow days', 'Team building exercises', 'A window seat', 'Candy corn',
     'Getting a package', 'Hold music', 'Pickles', 'Waking up before the alarm', 'Chewing with your mouth open',
     'Farmers markets', 'Loud motorcycles', 'A bonfire', 'Software updates', 'Grandma\u2019s cooking',
-    'Wrapping presents', 'Raisins in cookies', 'A cold drink on a hot day', 'Sand in the car', 'Sunday afternoon football',
+    'Wrapping presents', 'Raisins in cookies', 'Leaving a party without saying goodbye', 'Sand in the car', 'Sunday afternoon football',
     'Changing a duvet cover', 'People who clap when the plane lands', 'Mac and cheese', 'A squeaky shopping cart', 'Fishing at sunrise',
     'Open floor plans', 'Popcorn stuck in your teeth', 'Peach cobbler', 'Autocorrect', 'A handshake that is too firm',
     'Lightning bugs', 'Tangled headphones', 'Mystery casserole', 'A long line at the buffet', 'Yard sales',
@@ -40,7 +40,7 @@
     'Public speaking', 'Ice cold watermelon', 'Reading the instructions', 'A tie game', 'Country music',
     'Splitting the check', 'A great parking spot', 'Mayonnaise', 'Loading the dishwasher', 'Christmas lights in November',
     'Humming along to the radio', 'Seafood boil', 'Lukewarm coffee', 'Group projects', 'A nap in the car',
-    'Trampolines', 'Coupons', 'The sound of a zipper tent', 'Oatmeal raisin cookies', 'Photo booths',
+    'Trampolines', 'Coupons', 'The sound of a zipper tent', 'A movie with no talking allowed', 'Photo booths',
     'Being right', 'Losing at Monopoly', 'An empty inbox', 'Screaming goats', 'Sweet potato casserole',
     'Garden gnomes', 'Whistling', 'A haircut you did not ask for', 'Potlucks', 'A rooster next door',
     'New car smell', 'Truck stop souvenirs', 'Dancing at weddings', 'Stale chips', 'The secret family recipe',
@@ -56,8 +56,8 @@
     "The person who calls instead of texting",
     "A free meal at a terrible restaurant",
     "Winning an argument two days later",
-    "A handwritten thank-you note",
-    "Getting a standing ovation from your family",
+    "A friend who remembers your birthday",
+    "A family meeting about the thermostat",
     "A friend who arrives twenty minutes early",
     "Matching vacation shirts",
     "Breakfast for dinner",
@@ -71,7 +71,7 @@
     "The restaurant server singing happy birthday",
     "Finding a great book nobody has heard of",
     "A neighbor who waves every morning",
-    "The big family group chat",
+    "A group vacation paid for by someone else",
     "A road trip with no planned stops",
     "A cookout where everyone brings the same dish"
   ];
@@ -125,8 +125,8 @@
     howTo: [
       "One player is the Ranker. Put five cards in your own order, from Love to Loathe. Keep it secret.",
       "Everyone else ranks the same cards the way they think the Ranker did. Lock in before comparing answers.",
-      "The game combines the guesses into one team ranking. Each exact match earns its letter.",
-      "Classic: each miss gives The Game a letter. Friendly: a miss by one spot earns neither side a letter. First side to spell COUCH PARTY wins."
+      "The guesses become one team ranking. Match a card’s position to earn its letter if the team still needs it.",
+      "Friendly: one spot off gives neither side a letter; two or more gives The Game the letter. Classic: every miss goes to The Game. Spell COUCH PARTY first."
     ],
     name: 'Pecking Order',
     color: '#ffb627',
@@ -300,7 +300,7 @@
           else { L.slots[to] = item; }
         }
       }
-      else if (name === 'lock' && L.slots.indexOf(null) < 0) { L.sentAt = Date.now(); return { type: 'rank', order: L.slots.slice() }; }
+      else if (name === 'lock' && L.slots.indexOf(null) < 0) { L.sentAt = Party.now(); return { type: 'rank', order: L.slots.slice() }; }
       else if (name === 'addCard' && form) return { type: 'addCard', text: form.text };
     }
   });

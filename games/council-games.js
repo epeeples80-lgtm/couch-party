@@ -72,10 +72,10 @@
     Party.registerGame({
       id: W.id, time: W.time, kind: W.kind, name: W.name, color: W.color, noBots: true, tagline: W.tagline, minPlayers: 4,
       howTo: [
-        'Read your private role. ' + W.loyal + 's keep the operation alive; ' + W.traitor + 's want it to fail.' + (W.wild ? ' With enough players, a ' + W.wild + ' pursues a separate secret goal.' : ''),
+        'Read your secret role. ' + W.loyal + 's want the group to survive; ' + W.traitor + 's want it to fall.' + (W.wild ? ' With enough players, a ' + W.wild + ' pursues a separate secret goal.' : ''),
         'Debate each crisis and vote privately on a response. Check the resource changes before voting; tied votes favor the current leader when possible.',
         'The ' + W.leader + ' appoints two other players. They execute the decision privately. Loyal players act faithfully; traitors may sabotage.' + (W.wild ? ' The wildcard may skim for personal gain.' : ''),
-        'The TV reveals how many appointed players acted improperly, not their identities. The leader can spend one resource to investigate one of them.',
+        'The TV reveals how many of the appointed players sabotaged or cheated, but not who. The leader can spend one resource to investigate one of them.',
         'Loyal players win by keeping every resource above zero for ' + W.rounds + ' rounds. Traitors win if any resource reaches zero.' + (W.wild ? ' The wildcard wins by skimming twice.' : '')
       ],
       setup: function (ctx) {

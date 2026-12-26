@@ -12,8 +12,8 @@
   var VAULTS = [
     { per: 20, twist: 'plain', title: 'The warm-up job', rule: 'No tricks. Just don\u2019t get greedy.' },
     { per: 25, twist: 'humble', title: 'The honor system', rule: 'If the split works, the single smallest claimant gets a $15,000 bonus. Ties earn no bonus.' },
-    { per: 30, twist: 'anon', title: 'The masked job', rule: 'Demands are revealed without names. The reveal hides names, but players may try to work out who took what from the scores.' },
-    { per: 15, twist: 'tight', title: 'The slim pickings', rule: 'Small vault. If the split works, everyone who took a share gets it doubled.' },
+    { per: 30, twist: 'anon', title: 'The masked job', rule: 'The cash claims appear without names. You might still work out who took what by looking at the scores.' },
+    { per: 15, twist: 'tight', title: 'Slim pickings', rule: 'Small vault. If the split works, everyone who took a share gets it doubled.' },
     { per: 50, twist: 'plain', title: 'The big one', rule: 'Biggest vault of the night. Last chance to catch up.' }
   ];
   function money(n) { return '$' + Number(n * 1000).toLocaleString('en-US'); }
@@ -49,7 +49,7 @@
     howTo: [
       "Read the vault total and this job's special rule. Negotiate aloud. You can make promises you have no intention of keeping.",
       "Choose your share of the cash on your phone and lock it in. Nobody sees your demand yet.",
-      "If the combined demands exceed the vault, everyone earns $0 for that job. Otherwise you keep your requested share (plus any job bonuses).",
+      "If the group asks for more cash than the vault holds, everyone walks away empty-handed. If your total fits, each player gets what they asked for, plus any job bonuses.",
       "Play five jobs with different twists. Whoever has the largest stash at the end wins."
     ],
 
@@ -106,7 +106,7 @@
     renderPlayer: function (v) {
       var p = v.pub, e = v.esc, me = v.me, L = v.local, mine = p.bank[me];
       if (p.phase === 'over') return '<h1>You made off with ' + money(mine || 0) + '.</h1>' + v.rank(p.bank, money) + (v.isBoss ? '<button class="primary" data-act=\'{"type":"again"}\'>Play again</button><button class="ghost" data-sys=\'{"sys":"lobby"}\'>Pick another game</button>' : '');
-      if (mine == null) return '<h1>You\u2019re in on the next job.</h1>' + v.fact();
+      if (mine == null) return '<h1>You joined during a heist. You’ll play in the next game.</h1>' + v.fact();
       var bank = '<p class="muted">Your stash: <b>' + money(mine) + '</b></p>';
       if (p.phase === 'demand') {
         if (p.done[me]) return '<h1>Share locked.</h1><p class="muted">Keep a straight face.</p>' + bank + v.fact();

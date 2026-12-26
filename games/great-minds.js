@@ -107,9 +107,9 @@
     id: 'great-minds', time: '15 min', kind: 'Everyone vs The Game',
     howTo: [
       "One player guesses. Everyone else sees the same secret word. Do not say it aloud.",
-      "Each clue giver submits one word. Matching clues and clues that give away the secret word are removed.",
-      "The Guesser sees the surviving clues and gets one guess, or can pass.",
-      "A correct guess earns the team a letter. A wrong guess earns The Game one; a pass earns neither. The room leader can accept a close-enough answer. Spell COUCH PARTY first."
+      "Submit one word. Matching clues cancel out, and the game removes obvious matches to the answer. Don’t use the secret word or parts of it.",
+      "The Guesser sees the remaining clues. Take one guess, or pass for free.",
+      "Right: the team earns a letter. Wrong: The Game earns one. Pass: neither scores. The room leader can accept a close-enough answer. Spell COUCH PARTY first."
     ],
     name: 'Great Minds',
     color: '#4fd6a8',
@@ -205,7 +205,7 @@
         return '<p class="eyebrow">The secret word</p><div class="gm-word">' + e(v.priv.word) + '</div>' +
           '<form class="stack" data-local="clue"><label for="gm-clue">One word to help ' + e(g.name) + ' guess it</label>' +
           '<input id="gm-clue" name="text" maxlength="16" autocomplete="off" autocapitalize="none" placeholder="Your clue" required>' +
-          '<button class="primary">Send clue</button></form><p class="muted">One word only. If someone else writes the same thing, both vanish.</p>';
+          '<button class="primary">Send clue</button></form><p class="muted">One word only. Don’t use the answer or parts of it. If another player writes the same clue, both vanish.</p>';
       }
       if (p.phase === 'guess') {
         if (me !== p.guesser) return '<h1>' + e(g.name) + ' is thinking.</h1><p class="muted">Poker faces.</p>' + board + v.fact();

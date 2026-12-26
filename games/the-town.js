@@ -116,7 +116,7 @@
       if (p.phase === 'over') {
         var f = p.final, t = v.player(f.trouble);
         return (f.won ? v.confetti() : '') + '<div class="po-over ' + (f.won ? 'won' : 'lost') + '"><p class="eyebrow">Town meeting adjourned</p><h1>' + (f.won ? 'The town is quiet again.' : 'The troublemaker got away with it.') + '</h1>' +
-          '<p class="po-sub">It was ' + e(t.name) + ' all along. You solved ' + p.solved + ' of ' + p.rounds + ' incidents' + (f.caught ? ' and caught them.' : ' but did not identify the troublemaker with a unique vote.') + '</p>' +
+          '<p class="po-sub">It was ' + e(t.name) + ' all along. You solved ' + p.solved + ' of ' + p.rounds + ' incidents' + (f.caught ? ' and caught them.' : ' but failed to identify the Troublemaker.') + '</p>' +
           '<div class="po-actions"><button class="primary xl" data-act=\'{"type":"again"}\'>Play again</button><button class="ghost" data-sys=\'{"sys":"lobby"}\'>Pick another game</button></div></div>';
       }
       if (p.phase === 'accuse') return '<h1 class="po-q">One of you has been behind all of it. Who?</h1><p class="gm-rule">Solved ' + p.solved + ' of ' + p.rounds + '. Vote on your phone.</p>' + status('Deciding') + '<div class="po-actions"><button class="ghost" data-act=\'{"type":"force"}\'>Count the votes now</button></div>';

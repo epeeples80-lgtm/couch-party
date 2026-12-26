@@ -34,14 +34,14 @@
     ctx.priv[pid] = { panel: sec.panels[pid], order: ctx.pick(VERBS) + ' ' + part, due: due, span: seconds(p) };
   }
   function end(ctx, won) {
-    var p = ctx.pub; p.phase = 'over'; p.won = won;
+    var p = ctx.pub; p.phase = 'over'; p.won = won; ctx.heat(0);
     if (won) ctx.humans.forEach(function (h) { ctx.award(h.id, 2); });
     ctx.sfx(won ? 'win' : 'bad');
   }
 
   Party.registerGame({
     id: 'mission-control', time: '5 to 10 min', kind: 'Co-op, loud', name: 'Mission Control', color: '#3fd0e0', noBots: true, minPlayers: 2,
-    tagline: "The spaceship is falling apart. Your instructions are on your phone. Your controls are on everyone else's.",
+    tagline: "The spaceship is falling apart. Your order is on your phone. The switch you need is on someone else’s.",
     howTo: [
       "Your phone has named switches and a timed repair order. The right switch is on someone else's screen.",
       "Read your order aloud immediately. Listen for orders that name one of your switches.",
@@ -50,7 +50,7 @@
     ],
     setup: function (ctx) {
       var p = ctx.pub, sec = ctx.secret, parts = ctx.shuffle(PARTS);
-      p.crew = ctx.players.map(function (x) { return x.id; });
+      p.crew = ctx.players.map(function (x) { return x.id; }); ctx.heat(1);
       p.hull = HULL; p.fixed = 0; p.goal = BASE_REPAIRS + REPAIRS_PER_PLAYER * p.crew.length; p.phase = 'play'; p.alarm = ctx.pick(ALARMS); p.last = null; p.flash = 0;
       sec.panels = {}; sec.orders = {};
       p.crew.forEach(function (id, i) { sec.panels[id] = parts.slice(i * 4, i * 4 + 4); });
@@ -77,7 +77,7 @@
           if (p.hull > 0) give(ctx, id);
         }
       });
-      if (hit) { if (p.hull <= 0) end(ctx, false); else ctx.sfx('bad'); ctx.commit(); }
+      if (hit) { if (p.hull <= 0) end(ctx, false); else { ctx.sfx('bad'); ctx.heat(p.hull <= 2 ? 2 : 1); } ctx.commit(); }   // the music races when the hull is nearly gone
     },
 
     renderHost: function (v) {
@@ -99,7 +99,7 @@
       // One small timer moves the countdown bar. Nothing else on the screen is touched.
       this._t = setInterval(function () {
         var o = document.querySelector('.mc-order'); if (!o) return;
-        var pct = Math.max(0, Math.min(100, (Number(o.dataset.due) - Date.now()) / (Number(o.dataset.span) * 1000) * 100));
+        var pct = Math.max(0, Math.min(100, (Number(o.dataset.due) - Party.now()) / (Number(o.dataset.span) * 1000) * 100));
         o.querySelector('.mc-timer i').style.width = pct.toFixed(1) + '%';
         o.classList.toggle('hot', pct < 30);
       }, 200);

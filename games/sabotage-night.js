@@ -29,9 +29,9 @@
     id: 'sabotage-night', time: '20 min', kind: 'Hidden saboteur', name: 'Sabotage Night', color: '#ff4d6d', noBots: true, minPlayers: 4,
     tagline: "The whole crew knows part of the code. Someone is getting paid to make sure you never figure it out.",
     howTo: [
-      "Each safe has a secret code. Your phone shows two real digits and their positions. Each position has multiple holders.",
+      "Each safe has a code. Your phone reveals two correct digits and their positions. More than one player knows each digit.",
       "Tell the Operator your digits, or lie if you're a Saboteur. The Operator enters the complete code, including their own clues.",
-      "Every correct digit earns $100. After a reveal, spend an investigation to check one person's actual clues; there are only two for the entire game.",
+      "Each correct digit earns $100. After a reveal, you can check one player’s real clues. You get just two investigations for the whole game.",
       "Reach the prize target in five rounds to win as loyal players. Finally accuse a Saboteur for bonus points. Saboteurs win if the target is missed."
     ],
     setup: function (ctx) {

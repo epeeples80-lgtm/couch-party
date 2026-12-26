@@ -17,7 +17,7 @@
       title: 'Stranded on the island', carry: 4, cost: [1, 2, 1],
       intro: 'Your tour boat left without you. A rescue boat comes in 72 hours. You can carry four things up the beach.',
       items: [
-        ['Fishing net', 1, 2, 0, 'The net fed everyone by day two.', 'The fish here practically jump into nets.'],
+        ['Fishing net', 1, 2, 0, 'By day two, even the person who hates fish was asking for seconds.', 'The fish here practically jump into nets.'],
         ['Solar radio', 0, 0, 2, 'The radio only gets one station, but it plays the hits.', 'The radio can\u2019t call for help. It only plays music.'],
         ['Fifty cans of beans', 0, 3, -1, 'Beans for breakfast. Beans for lunch. Morale suffered.', 'Nobody packed a can opener. Somebody will figure it out.'],
         ['Inflatable mattress', 1, 0, 1, 'Whoever got the mattress slept great. Everyone else noticed.', 'The ground here is all rocks and crabs.'],
@@ -33,7 +33,7 @@
     },
     {
       title: 'Snowed in at the cabin', carry: 3, cost: [1, 2, 1],
-      intro: 'Ten of you, one cabin, and the road is gone until Thursday. The shed has supplies but you can only make one trip.',
+      intro: 'One cabin, a whole group, and the road is snowed in until Thursday. The shed has supplies but you can only make one trip.',
       items: [
         ['Firewood', 2, 0, 1, 'A warm cabin fixes most arguments.', 'The cabin heater makes a clicking noise and then quits.'],
         ['Giant bag of rice', 0, 3, -1, 'Rice. So much rice.', 'Grandma can make rice taste like anything.'],
@@ -129,8 +129,8 @@
     tagline: "Disaster has struck. Unfortunately, the people in charge are all sitting on this couch.",
     minPlayers: 2,
     howTo: [
-      "The TV gives you a fictional emergency, an inventory and a limit on how many things the group can take.",
-      "Your phone gives you a private rumor. Compare notes aloud; decide which information seems useful.",
+      "The TV shows what’s gone wrong, what you can bring, and how many items you can take.",
+      "Read the rumor on your phone. Share what you know, argue your case, then decide what matters.",
       "Vote on the items you want. The most popular items go with the group; tied items may be chosen at random.",
       "A surprise changes the outcome. Survive three emergencies while keeping Health, Supplies and Morale above zero."
     ],

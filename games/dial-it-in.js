@@ -95,7 +95,7 @@
       "The Clue Giver sees a hidden target between two ends of a dial, such as Underrated and Overrated.",
       "Give a clue that fits the target. Never reveal the target itself.",
       "Everyone else moves their needle to where the clue belongs. Your average position is the team's answer.",
-      "Within 6 points: two letters. Within 14: one. Within 24: neither side scores. Farther off: The Game gets a letter. Spell COUCH PARTY first."
+      "Off by 0 to 6 points: two letters. 7 to 14: one. 15 to 24: neither side scores. 25 or more: The Game gets a letter. Spell COUCH PARTY first."
     ],
     name: 'Dial It In',
     color: '#6cb8ff',
