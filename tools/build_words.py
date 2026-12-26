@@ -1,6 +1,9 @@
 """Builds data/soup-words.txt for the word game from the SCOWL lists (wordlist-english package).
 Line 1: seed words for the letter bowl. Line 2: common words. Line 3: extra words that are also accepted.
-Profanity lists are used only to filter; they are not shipped."""
+Profanity lists are used only to filter; they are not shipped.
+
+Usage: python3 build_words.py <wordlist-english folder> <badwords-list folder> <naughty-words folder> <output file>
+(the three folders are the unpacked npm packages of those names)"""
 import json, re, sys, itertools, random
 from collections import Counter
 WL, BW, NW, OUT = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
