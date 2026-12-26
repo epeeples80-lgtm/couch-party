@@ -2,40 +2,47 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- What this page is allowed to load and talk to. Scripts come only from this site, nothing inline, no eval.
+     The two supabase.co addresses must match supabaseUrl in js/config.js. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; child-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://vbvnxfsmdmomejcwevju.supabase.co wss://vbvnxfsmdmomejcwevju.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Couch Party</title>
 <meta name="description" content="Party games on the TV. Everyone plays from their phone.">
 <meta name="theme-color" content="#1f1235">
 <meta name="darkreader-lock">
 <meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f1235'/%3E%3Cpath d='M14 30a6 6 0 0 1 12 0v6h12v-6a6 6 0 0 1 12 0v14a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4z' fill='%23ffb627'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;600;700&family=Bowlby+One&family=Special+Elite&family=Limelight&family=Orbitron:wght@700;900&family=Patrick+Hand&family=Gochi+Hand&family=Alfa+Slab+One&family=Cinzel:wght@700;900&family=Archivo+Black&family=Share+Tech+Mono&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=9">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;600;700&family=Bowlby+One&family=Special+Elite&family=Limelight&family=Orbitron:wght@700;900&family=Patrick+Hand&family=Gochi+Hand&family=Alfa+Slab+One&family=Cinzel:wght@700;900&family=Archivo+Black&family=Share+Tech+Mono&family=Playfair+Display:wght@700;900&family=Fredoka:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
 <div id="app"><p class="boot">Loading Couch Party…</p></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="js/config.js?v=9"></script>
-<script src="js/facts.js?v=9"></script>
-<script src="js/music.js?v=9"></script>
-<script src="js/platform.js?v=9"></script>
+<!-- Libraries are kept in this repo (js/vendor) instead of being pulled from a CDN. -->
+<script src="js/vendor/qrcode.js?v=10"></script>
+<script src="js/vendor/supabase.js?v=10"></script>
+<script src="js/config.js?v=10"></script>
+<script src="js/facts.js?v=10"></script>
+<script src="js/music.js?v=10"></script>
+<script src="js/platform.js?v=10"></script>
 <!-- Games. Add a new one by dropping a file in /games and listing it here. -->
-<script src="games/pecking-order.js?v=9"></script>
-<script src="games/great-minds.js?v=9"></script>
-<script src="games/dial-it-in.js?v=9"></script>
-<script src="games/sketchy-telephone.js?v=9"></script>
-<script src="games/higher-lower.js?v=9"></script>
-<script src="games/the-impostor.js?v=9"></script>
-<script src="games/the-heist.js?v=9"></script>
-<script src="games/survival-committee.js?v=9"></script>
-<script src="games/mission-control.js?v=9"></script>
-<script src="games/courtroom.js?v=9"></script>
-<script src="games/council-games.js?v=9"></script>
-<script src="games/sabotage-night.js?v=9"></script>
-<script src="games/the-town.js?v=9"></script>
-<script src="games/double-agent.js?v=9"></script>
-<script>Party.start();</script>
+<script src="games/pecking-order.js?v=10"></script>
+<script src="games/great-minds.js?v=10"></script>
+<script src="games/dial-it-in.js?v=10"></script>
+<script src="games/sketchy-telephone.js?v=10"></script>
+<script src="games/alphabet-soup.js?v=10"></script>
+<script src="games/higher-lower.js?v=10"></script>
+<script src="games/the-impostor.js?v=10"></script>
+<script src="games/the-heist.js?v=10"></script>
+<script src="games/survival-committee.js?v=10"></script>
+<script src="games/mission-control.js?v=10"></script>
+<script src="games/courtroom.js?v=10"></script>
+<script src="games/council-games.js?v=10"></script>
+<script src="games/sabotage-night.js?v=10"></script>
+<script src="games/the-town.js?v=10"></script>
+<script src="games/double-agent.js?v=10"></script>
+<script src="js/start.js?v=10"></script>
 </body>
 </html>
