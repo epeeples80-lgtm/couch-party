@@ -1,7 +1,7 @@
 /* Fun facts from around the United States, shown on waiting screens.
  * Add your own lines here. Keep each one short enough to read in a few seconds. */
 window.PARTY_FACTS = [
-  'Alaska has more coastline than all the other states combined.',
+  'Alaska has by far the longest coastline of any U.S. state.',
   'Maine is the only state that borders exactly one other state.',
   'Missouri and Tennessee each touch eight other states, more than any others.',
   'Georgia grows more peanuts than any other state.',
@@ -15,12 +15,12 @@ window.PARTY_FACTS = [
   'Nebraska is the only state with a one-chamber legislature.',
   'Four Corners is the only spot where four states meet: Arizona, New Mexico, Utah and Colorado.',
   'Denali in Alaska is the tallest mountain in North America at 20,310 feet.',
-  'Death Valley holds the record for the hottest air temperature ever measured: 134 degrees in 1913.',
+  'Death Valley holds the officially recognized air temperature record: 134°F (57°C) in 1913.',
   'Mammoth Cave in Kentucky is the longest known cave system on Earth.',
   'Savannah was Georgia\u2019s first city, founded in 1733 and laid out around public squares.',
   'Georgia is the largest state east of the Mississippi River by land area.',
-  'The Great Salt Lake is saltier than the ocean.',
-  'On the interstates, odd-numbered highways run north and south. Even numbers run east and west.',
+  'The Great Salt Lake’s saltiness varies across the lake and changes with its water level.',
+  'On primary U.S. Interstates, odd route numbers generally run north-south and even numbers east-west.',
   'The tallest trees on Earth are coast redwoods in California, some over 370 feet.',
   'A bristlecone pine in California is more than 4,800 years old.',
   'Each face on Mount Rushmore is about 60 feet tall.',
@@ -29,7 +29,7 @@ window.PARTY_FACTS = [
   'There is a town in Alaska named Chicken.',
   'Truth or Consequences, New Mexico, renamed itself after a radio game show in 1950.',
   'Basketball was invented in Springfield, Massachusetts, in 1891. The first hoops were peach baskets.',
-  'The Wright brothers\u2019 first powered flight at Kitty Hawk lasted 12 seconds.',
+  'The Wright brothers\u2019 first powered flight near Kitty Hawk lasted 12 seconds.',
   'The bald eagle only became the official national bird in 2024.',
   'The bison is the national mammal of the United States.',
   'Measured from its base on the ocean floor, Mauna Kea in Hawaii is taller than Mount Everest.',
@@ -46,7 +46,7 @@ window.PARTY_FACTS = [
   'Montana has more cattle than people.',
   'Wyoming has fewer people than any other state.',
   'Oklahoma\u2019s state capitol had a working oil well on its grounds.',
-  'The Appalachian Trail runs about 2,190 miles, from Springer Mountain in Georgia to Maine.',
+  'The Appalachian Trail runs about 2,200 miles from Springer Mountain in Georgia to Mount Katahdin in Maine.',
   'The streets in Monopoly are named after real streets in Atlantic City, New Jersey.',
   'The Hollywood sign originally read Hollywoodland.',
   'The Pony Express only ran for about 18 months.',
@@ -60,7 +60,7 @@ window.PARTY_FACTS = [
   'Kentucky has more barrels of aging bourbon than it has people.',
   'The streetlights in Hershey, Pennsylvania, are shaped like Hershey\u2019s Kisses.',
   'Hawaii and most of Arizona do not change their clocks for daylight saving time.',
-  'The Library of Congress is the largest library in the world.',
+  'The Library of Congress has collections in hundreds of languages.',
   'Rhode Island is the smallest state. Alaska could hold it more than 400 times.',
   'The Statue of Liberty was a gift from France and arrived in 350 pieces.'
 ];
